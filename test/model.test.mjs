@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { UNGROUPED, addGroup, emptyConfig, layout, moveBot, moveGroup, neighbor, normalize, removeGroup, renameGroup, setCollapsed } from '../src/model.js'
+import { UNGROUPED, addGroup, emptyConfig, layout, moveBot, moveBots, moveGroup, neighbor, normalize, removeGroup, renameGroup, setCollapsed } from '../src/model.js'
 import { mainExpression, pickMainPid, rendererSource } from '../src/inject.mjs'
 
 const bots = ['a', 'b', 'c', 'd']
@@ -19,6 +19,11 @@ test('移动 Bot 到分组末尾、指定位置和未分组', () => {
   c = moveBot(c, bots, 'c', UNGROUPED, 'd')
   assert.deepEqual(order(c), { g: ['a'], [UNGROUPED]: ['b', 'c', 'd'] })
   assert.deepEqual(order(moveBot(c, bots, 'b', UNGROUPED, 'b')), order(c))
+})
+
+test('一次移动多个 Bot 时保持先后顺序', () => {
+  const c = moveBots(addGroup(emptyConfig(), 'g', '助理'), bots, ['b', 'd'], 'g')
+  assert.deepEqual(order(c), { g: ['b', 'd'], [UNGROUPED]: ['a', 'c'] })
 })
 
 test('暂时不存在的 Bot 保留归属，新 Bot 进入未分组', () => {

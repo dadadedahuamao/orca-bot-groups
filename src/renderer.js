@@ -1,4 +1,4 @@
-import { UNGROUPED, addGroup, emptyConfig, layout, moveBot, moveGroup, neighbor, normalize, removeGroup, renameGroup, setCollapsed } from './model.js'
+import { UNGROUPED, addGroup, emptyConfig, layout, moveBot, moveBots, moveGroup, neighbor, normalize, removeGroup, renameGroup, setCollapsed } from './model.js'
 
 // 在 Orca 窗口内运行的分组界面
 // 只增加自己的节点、标记属性和样式，不移动也不删除 Orca 的节点
@@ -34,6 +34,12 @@ const CSS = `
 .obg-menu button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: none; }
 .obg-menu button:hover:not(:disabled), .obg-menu button:focus { background: var(--accent); }
 .obg-menu button:disabled { opacity: .4; cursor: default; }
+.obg-sub { max-height: min(360px, calc(100vh - 16px)); max-width: 260px; overflow-y: auto; pointer-events: auto; }
+.obg-sub button { display: flex; align-items: center; gap: 8px; }
+.obg-sub button > .obg-name { flex: 1; }
+.obg-move { cursor: pointer; }
+.obg-move:hover, .obg-move.obg-open { background: var(--accent); color: var(--accent-foreground, var(--foreground)); }
+.obg-move > span { flex: 1; }
 .obg-menu hr { margin: 4px; border: 0; border-top: 1px solid var(--border); }
 .obg-danger { color: var(--destructive) !important; }
 .obg-mask { position: fixed; inset: 0; z-index: 2147482000; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / .35); -webkit-app-region: no-drag; }
@@ -71,6 +77,8 @@ export function startBotGroups({ backup = null } = {}) {
   let manager = null
   let renaming = null
   let drag = null
+  let target = null
+  let sub = null
   const heads = new Map()
 
   /** 读取本机配置，缺失或损坏时使用插件备份 */
@@ -110,14 +118,16 @@ export function startBotGroups({ backup = null } = {}) {
     return node
   }
 
-  /** 创建折叠箭头图标 */
-  function chevron() {
+  /** 创建线条图标，paths 为各段路径 */
+  function icon(className, ...paths) {
     const ns = 'http://www.w3.org/2000/svg'
     const svg = document.createElementNS(ns, 'svg')
-    const path = document.createElementNS(ns, 'path')
-    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'obg-chevron', 'aria-hidden': 'true' })) svg.setAttribute(k, v)
-    path.setAttribute('d', 'm9 18 6-6-6-6')
-    svg.append(path)
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: className, 'aria-hidden': 'true' })) svg.setAttribute(k, v)
+    for (const d of paths) {
+      const path = document.createElementNS(ns, 'path')
+      path.setAttribute('d', d)
+      svg.append(path)
+    }
     return svg
   }
 
@@ -173,7 +183,7 @@ export function startBotGroups({ backup = null } = {}) {
     const count = el('span', { class: 'obg-count' })
     const dot = el('span', { class: 'obg-dot', title: '有 Bot 需要处理', hidden: true })
     const more = el('button', { class: 'obg-icon obg-more', type: 'button', 'aria-label': '分组操作', text: '⋯' })
-    const head = el('div', { class: 'obg-head', role: 'button', tabindex: '0', 'data-obg-group': id }, chevron(), name, count, dot, more)
+    const head = el('div', { class: 'obg-head', role: 'button', tabindex: '0', 'data-obg-group': id }, icon('obg-chevron', 'm9 18 6-6-6-6'), name, count, dot, more)
     const toggle = () => commit(setCollapsed(config, id, head.getAttribute('aria-expanded') === 'true'))
     head.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -265,6 +275,8 @@ export function startBotGroups({ backup = null } = {}) {
   // 全局观察只用于发现列表被重建，回调开销保持最小
   const finder = new MutationObserver(() => {
     if (!observed?.isConnected) schedule()
+    if (sub && !sub.host.isConnected) closeSub()
+    if (target) extendHostMenu()
   })
 
   /** 监听 Bots 区域的变化，区域被重建后重新绑定 */
@@ -359,6 +371,80 @@ export function startBotGroups({ backup = null } = {}) {
     node.focus()
   }
 
+  /** 记录右键点中的 Bot；点中的是多选中的一个时，记录全部选中的 Bot */
+  function onContextmenu(e) {
+    closeSub()
+    target = null
+    const row = view && e.target instanceof Element ? e.target.closest('[data-worktree-card-surface]')?.closest('[data-index]') : null
+    if (!row) return
+    const keys = sections.flatMap((s) => s.bots)
+    const key = keys.find((k) => view.rows.get(k) === row)
+    if (!key) return
+    const selected = keys.filter((k) => (view.rows.get(k).querySelector('[data-worktree-card-selected]')?.getAttribute('data-worktree-card-selected') ?? 'false') !== 'false')
+    target = { keys: selected.includes(key) ? selected : [key], until: performance.now() + 1500 }
+  }
+
+  /** 在 Orca 的 Bot 右键菜单中加入「移动到分组」，放在最后一组操作之前 */
+  function extendHostMenu() {
+    if (performance.now() > target.until) return void (target = null)
+    const host = [...document.querySelectorAll('[data-slot="context-menu-content"][data-state="open"]')].at(-1)
+    if (!host || host.querySelector('.obg-move')) return
+    const { keys } = target
+    target = null
+    const sample = host.querySelector('[role="menuitem"]')
+    const item = el('div', { class: `${sample?.className ?? ''} obg-move`, role: 'menuitem', 'aria-haspopup': 'menu' }, icon('size-4 shrink-0 text-muted-foreground', 'M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H2', 'M2 13h10', 'm9 16 3-3-3-3'), el('span', { text: keys.length > 1 ? `移动 ${keys.length} 个到分组` : '移动到分组' }), icon('size-4 shrink-0 text-muted-foreground', 'm9 18 6-6-6-6'))
+    item.addEventListener('pointerenter', () => openSub(host, item, keys))
+    item.addEventListener('click', (e) => (e.stopPropagation(), openSub(host, item, keys)))
+    // 指针移到菜单的其他项时收起分组列表
+    host.addEventListener('pointerover', (e) => !item.contains(e.target) && closeSub())
+    const line = [...host.querySelectorAll('[role="separator"]')].at(-1)
+    if (line) line.before(line.cloneNode(), item)
+    else host.append(item)
+  }
+
+  /** 收起分组列表 */
+  function closeSub() {
+    sub?.node.remove()
+    sub?.item.classList.remove('obg-open')
+    sub = null
+  }
+
+  /** 在菜单项旁展开分组列表，右侧放不下时改到左侧 */
+  function openSub(host, item, keys) {
+    if (sub?.item === item) return
+    closeSub()
+    const present = [...(view?.rows.keys() ?? [])]
+    const choose = (text, run, current = false) => el('button', { type: 'button', role: 'menuitem', disabled: current, onclick: run }, el('span', { class: 'obg-name', text }), current ? '✓' : '')
+    const node = el(
+      'div',
+      { class: 'obg-menu obg-sub', role: 'menu' },
+      ...sections.map((s) => choose(s.name, () => closeHostMenu(host).then(() => commit(moveBots(config, present, keys, s.id))), keys.every((k) => s.bots.includes(k)))),
+      el('hr'),
+      choose('新建分组并移入…', () => {
+        const id = newId()
+        closeHostMenu(host).then(() => {
+          commit(moveBots(addGroup(config, id, '新分组'), present, keys, id))
+          startRename(id)
+        })
+      })
+    )
+    document.body.append(node)
+    const a = item.getBoundingClientRect()
+    const r = node.getBoundingClientRect()
+    node.style.left = `${a.right + r.width + 8 <= innerWidth ? a.right + 4 : Math.max(8, a.left - r.width - 4)}px`
+    node.style.top = `${Math.max(8, Math.min(a.top - 4, innerHeight - r.height - 8))}px`
+    item.classList.add('obg-open')
+    sub = { node, item, host }
+  }
+
+  /** 用 ESC 关闭 Orca 的菜单，等它移除并归还焦点后再继续，避免打断随后的命名 */
+  async function closeHostMenu(host) {
+    closeSub()
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+    for (let i = 0; i < 40 && host.isConnected; i++) await new Promise((r) => setTimeout(r, 25))
+    await new Promise((r) => setTimeout(r, 50))
+  }
+
   /** 关闭管理弹窗 */
   function closeManager() {
     manager?.node.remove()
@@ -421,6 +507,7 @@ export function startBotGroups({ backup = null } = {}) {
     const stop = () => (e.preventDefault(), e.stopImmediatePropagation())
     if (e.key === 'Escape') {
       if (drag) return stop(), endDrag()
+      if (sub) return stop(), closeSub()
       if (menu) return stop(), closeMenu()
       if (manager && !e.isComposing) return stop(), closeManager()
       return
@@ -456,6 +543,8 @@ export function startBotGroups({ backup = null } = {}) {
 
   /** 按下 Bot 行时准备拖拽；事件照常传给 Orca，保证它已打开的菜单能正常关闭 */
   function onPointerdown(e) {
+    // Orca 会把菜单外的按下视为关闭菜单，分组列表内的按下不能传给它，也不能抢走菜单的焦点
+    if (sub?.node.contains(e.target)) return e.stopImmediatePropagation()
     if (menu && !menu.node.contains(e.target)) closeMenu()
     if (!view || e.button !== 0 || !(e.target instanceof Element) || !view.holder.contains(e.target)) return
     const card = e.target.closest('[data-worktree-card-surface]')
@@ -532,6 +621,7 @@ export function startBotGroups({ backup = null } = {}) {
     finder.disconnect()
     cancelAnimationFrame(frame)
     endDrag()
+    closeSub()
     closeMenu()
     closeManager()
     clearView()
@@ -542,6 +632,15 @@ export function startBotGroups({ backup = null } = {}) {
 
   on(window, 'keydown', onKeydown)
   on(window, 'pointerdown', onPointerdown)
+  on(window, 'contextmenu', onContextmenu)
+  // Orca 的菜单打开时会拦截外部的焦点切换和滚轮，分组列表内的事件不传给它
+  for (const type of ['mousedown', 'wheel', 'touchmove']) {
+    on(window, type, (e) => {
+      if (!sub?.node.contains(e.target)) return
+      if (type === 'mousedown') e.preventDefault()
+      e.stopImmediatePropagation()
+    })
+  }
   on(window, 'pointermove', onPointermove)
   on(window, 'pointerup', onPointerup)
   on(window, 'pointercancel', endDrag)

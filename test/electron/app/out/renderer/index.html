@@ -5,7 +5,7 @@
 [data-sidebar-bots-split],.col{display:flex;flex-direction:column;min-height:0}[data-sidebar-bots-split]{height:420px}
 [data-bot-sidebar-list-slot]{display:flex;flex-direction:column;min-height:0}[data-bot-sidebar-list]{display:flex;flex-direction:column;min-height:0;overflow-y:auto;padding:0 4px}
 [data-worktree-card-surface]{display:flex;gap:8px;align-items:center;margin-left:4px;padding:5px;border:1px solid transparent;border-radius:8px;cursor:pointer}[data-worktree-card-active]{background:#fff;border-color:#ddd}
-i{width:32px;height:32px;border-radius:6px;background:#b3dbf4}.font-semibold{font-weight:600}
+i{width:32px;height:32px;border-radius:6px;background:#b3dbf4}.host-menu{position:fixed;width:200px;padding:4px;background:#fff;border:1px solid #ddd;border-radius:8px;pointer-events:auto}.host-menu [role=menuitem]{display:flex;gap:8px;align-items:center;padding:6px 8px}.size-4{width:16px;height:16px}.font-semibold{font-weight:600}
 </style>
 <aside><div style="padding:12px;font-weight:600">Orca</div><div data-sidebar-bots-split><div style="padding:6px 12px;color:#696969">Bots</div><div data-bot-sidebar-search><input type="search" placeholder="搜索"></div><div class="col"><div data-bot-sidebar-list-slot></div></div></div></aside>
 <script>
@@ -19,4 +19,20 @@ window.draw = () => {
 draw()
 // 模拟 Orca 自带拖拽在 window 上监听指针移动
 addEventListener('pointerdown', () => { const f = () => state.orcaMoves++; addEventListener('pointermove', f); addEventListener('pointerup', () => removeEventListener('pointermove', f), { once: true }) })
+// 模拟 Orca 的右键菜单：ESC 或在菜单外按下时关闭，打开期间页面其余部分不响应指针，关闭后归还焦点
+document.addEventListener('contextmenu', (e) => {
+  const card = e.target.closest('[data-worktree-card-surface]')
+  if (!card) return
+  e.preventDefault()
+  const menu = document.createElement('div')
+  menu.className = 'host-menu'; menu.tabIndex = -1; menu.dataset.slot = 'context-menu-content'; menu.dataset.state = 'open'
+  menu.innerHTML = '<div role="menuitem" class="item">重命名</div><div role="separator"></div><div role="menuitem" class="item">删除 bot</div>'
+  menu.style.left = e.clientX + 'px'; menu.style.top = Math.min(e.clientY, 480) + 'px'
+  const close = () => { document.removeEventListener('keydown', esc, true); document.removeEventListener('pointerdown', out); document.body.style.pointerEvents = ''; menu.dataset.state = 'closed'; setTimeout(() => { menu.remove(); card.tabIndex = -1; card.focus() }, 100) }
+  const esc = (ev) => ev.key === 'Escape' && close()
+  const out = (ev) => menu.contains(ev.target) || close()
+  document.addEventListener('keydown', esc, true); document.addEventListener('pointerdown', out)
+  document.body.style.pointerEvents = 'none'
+  document.body.append(menu); menu.focus()
+})
 </script>

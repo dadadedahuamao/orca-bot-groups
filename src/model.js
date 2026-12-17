@@ -61,6 +61,11 @@ export function moveBot(config, present, key, groupId, beforeKey = null) {
   return next
 }
 
+/** 把多个 Bot 按当前顺序依次移到指定分组末尾 */
+export function moveBots(config, present, keys, groupId) {
+  return keys.reduce((next, key) => moveBot(next, present, key, groupId), config)
+}
+
 /** 新建分组，插在 afterId 之后；afterId 不是普通分组时放到所有分组末尾 */
 export function addGroup(config, id, name, afterId = null) {
   const next = structuredClone(config)

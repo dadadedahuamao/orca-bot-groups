@@ -23,9 +23,9 @@ const pid = await new Promise((resolve, reject) => {
 })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** 在页面执行代码并返回结果 */
+/** 等页面完成待处理的一帧刷新后执行代码并返回结果，隐藏窗口的刷新可能较慢 */
 const page = async (code) => {
-  const { value } = await runInMain(pid, mainExpression({ call: code }))
+  const { value } = await runInMain(pid, mainExpression({ call: `new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20))).then(() => (${code}))` }))
   assert.ok(!value?.error, value?.error)
   return value
 }
@@ -78,6 +78,45 @@ try {
     assert.equal(await page('state.active'), 'local/0')
   })
   await shot('collapsed.png')
+  const MENU = `({ host: document.querySelectorAll('[data-slot="context-menu-content"][data-state="open"]').length, sub: document.querySelectorAll('.obg-sub').length })`
+  const rightClick = async (sel) => { const p = await center(sel); await input([{ type: 'mouseDown', button: 'right', clickCount: 1, x: p.x, y: p.y }, { type: 'mouseUp', button: 'right', clickCount: 1, x: p.x, y: p.y }]) }
+  const hover = async (sel) => { const p = await center(sel); await input([{ type: 'mouseMove', x: p.x - 3, y: p.y }, { type: 'mouseMove', x: p.x, y: p.y }]) }
+  const press = async (sel) => { const p = await center(sel); await input([{ type: 'mouseMove', x: p.x, y: p.y }, { type: 'mouseDown', button: 'left', clickCount: 1, x: p.x, y: p.y }, { type: 'mouseUp', button: 'left', clickCount: 1, x: p.x, y: p.y }]); await sleep(400) }
+  const pick = (text) => `[...document.querySelectorAll('.obg-sub button')].find(b => b.textContent.startsWith('${text}'))`
+  await check('右键把 Bot 移到已有分组', async () => {
+    await rightClick(row(5))
+    await hover(`document.querySelector('.obg-move')`)
+    assert.deepEqual(await page(MENU), { host: 1, sub: 1 })
+    assert.equal(await page(`${pick('未分组')}.disabled`), true)
+    await shot('move-menu.png')
+    await press(pick('内容域'))
+    assert.deepEqual(await page(MENU), { host: 0, sub: 0 })
+    assert.equal(await page(`document.querySelector('.obg-count').textContent`), '3')
+  })
+  await check('分组列表打开时 ESC 只关闭分组列表，再按才关闭菜单', async () => {
+    await rightClick(row(5 - 1))
+    await hover(`document.querySelector('.obg-move')`)
+    await input(key('Escape'))
+    assert.deepEqual(await page(MENU), { host: 1, sub: 0 })
+    await input(key('Escape'))
+    assert.deepEqual(await page(MENU), { host: 0, sub: 0 })
+  })
+  await check('右键新建分组并移入多选的 Bot，随后可直接命名', async () => {
+    await page(`[3, 4].forEach(i => document.querySelector('[data-bot-sidebar-entry="local/' + i + '"] [data-worktree-card-surface]').setAttribute('data-worktree-card-selected', 'true'))`)
+    await rightClick(row(4))
+    assert.equal(await page(`document.querySelector('.obg-move').textContent`), '移动 2 个到分组')
+    await hover(`document.querySelector('.obg-move')`)
+    await press(pick('新建分组'))
+    assert.equal(await page(`document.activeElement.className`), 'obg-input')
+    await page(`(() => { const i = document.activeElement; i.value = '临时'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })()`)
+    assert.deepEqual((await page(ORDER)).slice(1, 4), ['#临时', '排版', '产品经理'])
+    // 还原，后续检查仍使用一个分组
+    await page(`document.querySelectorAll('[data-worktree-card-selected]').forEach(n => n.removeAttribute('data-worktree-card-selected'))`)
+    const h = await center(`document.querySelectorAll('.obg-head')[1]`)
+    assert.ok(h)
+    await page(`(() => { const h = [...document.querySelectorAll('.obg-head')].find(x => x.querySelector('.obg-name').textContent === '临时'); h.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })); const del = () => [...document.querySelectorAll('.obg-menu button')].at(-1).click(); del(); del() })()`)
+    assert.equal(await page(`document.querySelectorAll('.obg-head').length`), 2)
+  })
   await check('搜索时还原列表，清空后恢复分组', async () => {
     await page(`(() => { const i = document.querySelector('[data-bot-sidebar-search] input'); i.value = '选'; i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
     assert.equal(await page(`document.querySelectorAll('.obg-head, [data-obg-on], [data-obg-rows], [data-obg-hidden]').length`), 0)
@@ -97,7 +136,7 @@ try {
     await shot('manager.png')
     assert.equal(await input([{ type: 'mouseDown', button: 'left', clickCount: 1, x: 880, y: 620 }, { type: 'mouseUp', button: 'left', clickCount: 1, x: 880, y: 620 }], `document.querySelectorAll('.obg-dialog').length`), 1)
     await page(`(() => { const s = document.querySelectorAll('.obg-item select'); const x = s[s.length - 1]; x.value = x.options[0].value; x.dispatchEvent(new Event('change', { bubbles: true })) })()`)
-    assert.equal(await page(`document.querySelector('.obg-count').textContent`), '3')
+    assert.equal(await page(`document.querySelector('.obg-count').textContent`), '4')
     assert.equal(await input(key('Escape'), `document.querySelectorAll('.obg-dialog').length`), 0)
   })
   await check('重复注入不产生重复界面，本机配置丢失时用备份恢复', async () => {
