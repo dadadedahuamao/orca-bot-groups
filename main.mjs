@@ -1,0 +1,81 @@
+// 插件工作进程：启动时注入分组界面，并响应命令面板与状态栏
+import { findMainPid, mainExpression, rendererSource, runInMain } from './src/inject.mjs'
+
+const BACKUP_KEY = 'config'
+const READ_CONFIG = 'window.__orcaBotGroupsWin?.getConfig() ?? null'
+
+/** 插件入口，注册命令并安装分组界面 */
+export default function activate(orca) {
+  let pid = null
+  // 调试端口同一时间只能服务一次操作，所有操作依次执行
+  let queue = Promise.resolve()
+
+  /** 更新状态栏，失败只记日志 */
+  const status = (tone, tooltip) =>
+    orca.host.call('statusBar.update', { id: 'groups', text: tone === 'warning' ? '分组异常' : '分组', tone, tooltip }).catch((e) => orca.log(`状态栏更新失败：${e.message}`))
+
+  /** 在主进程执行一次操作，首次使用时定位主进程 */
+  const inMain = async (options) => {
+    pid ??= await findMainPid()
+    return runInMain(pid, mainExpression(options))
+  }
+
+  /** 把操作排入队列，失败时写日志并在状态栏提示 */
+  const enqueue = (name, task) => {
+    queue = queue.then(async () => {
+      try {
+        await task()
+        orca.log(`${name}完成`)
+      } catch (e) {
+        orca.log(`${name}失败：${e.message}`)
+        await status('warning', `${name}失败：${e.message}`)
+      }
+    })
+    return queue
+  }
+
+  /** 把页面中的分组配置备份到插件存储，没有配置时保留旧备份 */
+  const backup = async (config) => {
+    if (config && !config.error) await orca.host.call('storage.set', { key: BACKUP_KEY, value: config })
+  }
+
+  /** 安装或重新安装分组界面，并可在安装后执行一段页面代码 */
+  const install = async () => {
+    const { value: saved } = await orca.host.call('storage.get', { key: BACKUP_KEY })
+    const source = await rendererSource({ backup: saved ?? null })
+    const { results, value } = await inMain({ source, call: READ_CONFIG })
+    const failed = results.find((r) => r?.error)
+    if (failed) throw new Error(failed.error)
+    await backup(value)
+    await status('neutral', '管理 Bot 分组')
+  }
+
+  orca.commands.register('reload', () => enqueue('重新加载', install))
+  orca.commands.register('restore', () =>
+    enqueue('还原侧边栏', async () => {
+      const { value } = await inMain({ call: READ_CONFIG })
+      await backup(value)
+      await inMain({ remove: true })
+      await status('neutral', '分组已停用，运行「重新加载」可恢复')
+    })
+  )
+  orca.commands.register('manage', () =>
+    enqueue('打开分组管理', async () => {
+      const open = 'window.__orcaBotGroupsWin ? (window.__orcaBotGroupsWin.openManager(), window.__orcaBotGroupsWin.getConfig()) : null'
+      let { value } = await inMain({ call: open })
+      if (!value) {
+        await install()
+        value = (await inMain({ call: open })).value
+      }
+      if (value?.error) throw new Error(value.error)
+      await backup(value)
+    })
+  )
+
+  if (process.platform !== 'win32') {
+    orca.log('当前系统不是 Windows，未启用分组')
+    status('warning', '此插件只支持 Windows')
+    return
+  }
+  enqueue('加载分组', install)
+}

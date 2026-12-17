@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 2,
+  "id": "bot-groups-win",
+  "name": "Bot 分组",
+  "version": "0.1.0",
+  "description": "在 Windows 版 Orca 左侧的 Bots 列表中加入可折叠、可拖拽的分组。",
+  "author": { "name": "程小虎" },
+  "execution": "trusted-worker",
+  "engines": { "orca": ">=1.4.310" },
+  "pluginApi": 1,
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      { "id": "manage", "title": "Bot 分组：管理分组与 Bot" },
+      { "id": "reload", "title": "Bot 分组：重新加载" },
+      { "id": "restore", "title": "Bot 分组：停用并还原侧边栏" }
+    ],
+    "statusBarItems": [
+      { "id": "groups", "text": "分组", "tooltip": "管理 Bot 分组", "icon": "layers", "tone": "neutral", "alignment": "left", "command": "manage" }
+    ]
+  },
+  "capabilities": [{ "kind": "storage:own" }]
+}

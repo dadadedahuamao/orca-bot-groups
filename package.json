@@ -1,0 +1,13 @@
+{
+  "name": "orca-bot-groups-win",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "description": "Windows 版 Orca Bot 分组插件",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:electron": "node test/electron/run.mjs",
+    "validate": "orca plugin validate . --json"
+  }
+}

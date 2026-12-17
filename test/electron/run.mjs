@@ -1,0 +1,128 @@
+// 在独立的 Electron 中端到端验证注入与界面操作，不接触正在运行的 Orca
+// 用法：设置 OBG_ELECTRON 为 electron.exe 路径后运行 npm run test:electron
+import { spawn } from 'node:child_process'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert/strict'
+import { mainExpression, rendererSource, runInMain } from '../../src/inject.mjs'
+
+const exe = process.env.OBG_ELECTRON
+if (!exe) throw new Error('请先设置 OBG_ELECTRON 为 electron.exe 的路径')
+const data = mkdtempSync(join(tmpdir(), 'obg-'))
+const shots = fileURLToPath(new URL('../shots/', import.meta.url))
+mkdirSync(shots, { recursive: true })
+const child = spawn(exe, [fileURLToPath(new URL('./app', import.meta.url))], { env: { ...process.env, OBG_USER_DATA: data, ELECTRON_RUN_AS_NODE: undefined }, stdio: ['ignore', 'pipe', 'pipe'] })
+let exit = null
+child.on('exit', (code) => (exit = code))
+child.stderr.on('data', (d) => /UNCAUGHT|UNHANDLED/.test(d) && console.error(String(d)))
+const pid = await new Promise((resolve, reject) => {
+  child.stdout.on('data', (d) => { const m = /READY (\d+)/.exec(d); if (m) resolve(Number(m[1])) })
+  setTimeout(() => reject(new Error('测试窗口没有启动')), 20000).unref()
+})
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** 在页面执行代码并返回结果 */
+const page = async (code) => {
+  const { value } = await runInMain(pid, mainExpression({ call: code }))
+  assert.ok(!value?.error, value?.error)
+  return value
+}
+/** 以真实输入事件操作窗口，之后执行检查代码 */
+const input = (events, after = 'null') => runInMain(pid, `(async () => { const { BrowserWindow } = require('electron'); const insp = require('inspector'); const w = BrowserWindow.getAllWindows()[0].webContents; BrowserWindow.getAllWindows()[0].focusOnWebView(); for (const e of ${JSON.stringify(events)}) { w.sendInputEvent(e); await new Promise(r => setTimeout(r, 60)) } const out = await w.executeJavaScript(${JSON.stringify(`new Promise(r => setTimeout(() => r(${after}), 120))`)}); setTimeout(() => { try { insp.close() } catch {} }, 300); return out })()`)
+/** 保存截图 */
+const shot = async (name) => writeFileSync(join(shots, name), Buffer.from(await runInMain(pid, `(async () => { const insp = require('inspector'); const i = await require('electron').BrowserWindow.getAllWindows()[0].webContents.capturePage(); setTimeout(() => { try { insp.close() } catch {} }, 300); return i.toPNG().toString('base64') })()`), 'base64'))
+const ORDER = `[...document.querySelector('[data-obg-rows]').children].filter(n => getComputedStyle(n).visibility !== 'hidden').sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(n => n.classList.contains('obg-head') ? '#' + n.querySelector('.obg-name')?.textContent : n.querySelector('[data-worktree-title-inline-rename]').textContent)`
+const center = (sel) => page(`(() => { const r = ${sel}.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), top: Math.round(r.top), bottom: Math.round(r.bottom) } })()`)
+const row = (i) => `document.querySelector('[data-bot-sidebar-entry="local/${i}"] [data-worktree-card-surface]')`
+const drag = (a, b) => [{ type: 'mouseMove', x: a.x, y: a.y }, { type: 'mouseDown', button: 'left', clickCount: 1, x: a.x, y: a.y }, { type: 'mouseMove', button: 'left', modifiers: ['leftButtonDown'], x: a.x, y: a.y + 8 }, { type: 'mouseMove', button: 'left', modifiers: ['leftButtonDown'], x: b.x, y: b.y }, { type: 'mouseUp', button: 'left', clickCount: 1, x: b.x, y: b.y }]
+const key = (keyCode, modifiers = []) => [{ type: 'keyDown', keyCode, modifiers }, { type: 'keyUp', keyCode, modifiers }]
+let passed = 0
+/** 执行一项检查并确认测试进程仍然存活 */
+const check = async (name, fn) => { await fn(); assert.equal(exit, null, '宿主进程退出'); passed++; console.log(`通过 ${name}`) }
+
+try {
+  await check('首次注入后显示未分组', async () => {
+    const { results } = await runInMain(pid, mainExpression({ source: await rendererSource({ backup: null }) }))
+    assert.deepEqual(results, [{ active: true }])
+    assert.deepEqual(await page(ORDER), ['#未分组', '小助手', '选题', '写稿', '排版', '产品经理', '测试'])
+  })
+  await check('菜单新建分组并命名', async () => {
+    const h = await center(`document.querySelector('[data-obg-group="ungrouped"]')`)
+    const right = [{ type: 'mouseDown', button: 'right', clickCount: 1, x: h.x, y: h.y }, { type: 'mouseUp', button: 'right', clickCount: 1, x: h.x, y: h.y }]
+    assert.equal(await input(right, `document.querySelectorAll('.obg-menu').length`), 1)
+    await page(`[...document.querySelectorAll('.obg-menu button')].find(b => b.textContent === '新建分组').click()`)
+    assert.equal(await page(`document.activeElement.className`), 'obg-input')
+    await page(`(() => { const i = document.activeElement; i.value = '内容域'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })()`)
+    assert.equal((await page(ORDER))[0], '#内容域')
+  })
+  await check('拖到标题和行之间，不误开 Bot，也不触发 Orca 排序', async () => {
+    await input(drag(await center(row(1)), await center(`document.querySelector('.obg-head:not([data-obg-group="ungrouped"])')`)))
+    const a = await center(row(1))
+    await input(drag(await center(row(2)), { x: a.x, y: a.top + 4 }))
+    assert.deepEqual((await page(ORDER)).slice(0, 4), ['#内容域', '写稿', '选题', '#未分组'])
+    assert.deepEqual(await page(`({ opened: state.opened, moves: state.orcaMoves })`), { opened: [], moves: 0 })
+  })
+  await shot('expanded.png')
+  await check('普通点击仍能打开 Bot', async () => {
+    const p = await center(row(3))
+    assert.deepEqual(await input([{ type: 'mouseDown', button: 'left', clickCount: 1, x: p.x, y: p.y }, { type: 'mouseUp', button: 'left', clickCount: 1, x: p.x, y: p.y }], 'state.opened'), ['local/3'])
+  })
+  await check('折叠后隐藏 Bot、显示提醒圆点，快捷键跳过折叠分组', async () => {
+    await page(`document.querySelector('.obg-head:not([data-obg-group="ungrouped"])').click()`)
+    assert.deepEqual((await page(ORDER)).slice(0, 3), ['#内容域', '#未分组', '小助手'])
+    assert.equal(await page(`document.querySelector('.obg-head:not([data-obg-group="ungrouped"]) .obg-dot').hidden`), false)
+    assert.equal(await input(key('Down', ['control']), 'state.active'), 'local/4')
+    await input([...key('Up', ['control']), ...key('Up', ['control'])])
+    assert.equal(await page('state.active'), 'local/0')
+  })
+  await shot('collapsed.png')
+  await check('搜索时还原列表，清空后恢复分组', async () => {
+    await page(`(() => { const i = document.querySelector('[data-bot-sidebar-search] input'); i.value = '选'; i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    assert.equal(await page(`document.querySelectorAll('.obg-head, [data-obg-on], [data-obg-rows], [data-obg-hidden]').length`), 0)
+    await page(`(() => { const i = document.querySelector('[data-bot-sidebar-search] input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+    assert.equal(await page(`document.querySelectorAll('.obg-head').length`), 2)
+  })
+  await check('列表重建和窗口重载后保持分组', async () => {
+    await page(`(state.bots.push({ id: 'local/6', name: '新来的' }), draw())`)
+    assert.equal((await page(ORDER)).at(-1), '新来的')
+    await page(`setTimeout(() => location.reload(), 50)`)
+    await sleep(800)
+    assert.deepEqual((await page(ORDER)).slice(0, 2), ['#内容域', '#未分组'])
+  })
+  await check('管理弹窗不聚焦输入框、点遮罩不关闭、ESC 关闭', async () => {
+    await page(`window.__orcaBotGroupsWin.openManager()`)
+    assert.equal(await page(`document.activeElement.getAttribute('role')`), 'dialog')
+    await shot('manager.png')
+    assert.equal(await input([{ type: 'mouseDown', button: 'left', clickCount: 1, x: 880, y: 620 }, { type: 'mouseUp', button: 'left', clickCount: 1, x: 880, y: 620 }], `document.querySelectorAll('.obg-dialog').length`), 1)
+    await page(`(() => { const s = document.querySelectorAll('.obg-item select'); const x = s[s.length - 1]; x.value = x.options[0].value; x.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+    assert.equal(await page(`document.querySelector('.obg-count').textContent`), '3')
+    assert.equal(await input(key('Escape'), `document.querySelectorAll('.obg-dialog').length`), 0)
+  })
+  await check('重复注入不产生重复界面，本机配置丢失时用备份恢复', async () => {
+    const backup = await page(`window.__orcaBotGroupsWin.getConfig()`)
+    await page(`localStorage.clear()`)
+    await runInMain(pid, mainExpression({ source: await rendererSource({ backup }) }))
+    assert.equal(await page(`document.querySelectorAll('.obg-head').length`), 2)
+    assert.deepEqual(await page(`window.__orcaBotGroupsWin.getConfig()`), backup)
+  })
+  await check('还原后不留痕迹，重载也不再出现', async () => {
+    await runInMain(pid, mainExpression({ remove: true }))
+    const left = `document.querySelectorAll('.obg-head, [data-obg-on], [data-obg-rows], [data-obg-hidden]').length + document.adoptedStyleSheets.length + [...document.querySelectorAll('[data-index]')].filter(n => n.style.order).length`
+    assert.equal(await page(left), 0)
+    await page(`setTimeout(() => location.reload(), 50)`)
+    await sleep(800)
+    assert.equal(await page(left), 0)
+  })
+  await check('页面脚本报错时宿主不退出，调试端口已关闭', async () => {
+    await assert.rejects(page(`(() => { throw new Error('boom') })()`))
+    await sleep(800)
+    await assert.rejects(fetch('http://127.0.0.1:9229/json/list'))
+  })
+  console.log(`全部 ${passed} 项通过`)
+} finally {
+  child.kill()
+  await sleep(500)
+  try { rmSync(data, { recursive: true, force: true }) } catch {}
+}
