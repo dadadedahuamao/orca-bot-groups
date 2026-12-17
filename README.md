@@ -1,7 +1,7 @@
 # Bot 分组（Windows 版）
 
 <p>
-  <img src="https://img.shields.io/badge/Version-v0.1.0-2563eb" height="20" alt="Version v0.1.0" />
+  <img src="https://img.shields.io/badge/Version-v1.1.0-2563eb" height="20" alt="Version v1.1.0" />
   <img src="https://img.shields.io/badge/Orca-%3E%3D1.4.310-0f172a" height="20" alt="Orca >= 1.4.310" />
   <img src="https://img.shields.io/badge/Platform-Windows-475569" height="20" alt="Platform Windows" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-d97706" height="20" alt="License All Rights Reserved" /></a>
@@ -54,6 +54,7 @@ $env:OBG_ELECTRON = '<electron.exe 路径>'; npm run test:electron
 
 ## 同系列插件
 
+- **[Orca Bot Groups](https://github.com/dadadedahuamao/orca-bot-groups)**：面向 Windows 版 Orca 的侧边栏 Bot 分组插件（当前项目）
 - **[Orca Tasks](https://github.com/dadadedahuamao/orca-tasks)**：面向 Orca 桌面端的跨项目任务看板
 - **[Codex Tasks](https://github.com/dadadedahuamao/codex-tasks)**：面向 OpenAI Codex 桌面端的 MCP App 与本地 Web 任务看板
 - **[Agy Tasks](https://github.com/dadadedahuamao/agy-tasks)**：面向 Antigravity 客户端与 `agy` 命令行的双端任务看板

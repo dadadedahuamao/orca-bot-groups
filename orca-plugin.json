@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "bot-groups-win",
   "name": "Bot 分组",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "description": "在 Windows 版 Orca 左侧的 Bots 列表中加入可折叠、可拖拽的分组。",
   "author": { "name": "程小虎" },
   "execution": "trusted-worker",
