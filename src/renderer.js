@@ -4,6 +4,8 @@ import { UNGROUPED, addGroup, emptyConfig, layout, moveBot, moveBots, moveGroup,
 // 只增加自己的节点、标记属性和样式，不移动也不删除 Orca 的节点
 
 const STORE_KEY = 'orcaBotGroupsWin.v1'
+// Orca 为 Bots 列表定义的细滚动条样式，滚动改到外层后由外层沿用
+const SCROLLBAR = 'bot-sidebar-scrollbar'
 
 const CSS = `
 [data-bot-sidebar-list-slot][data-obg-on] { overflow-x: hidden; overflow-y: auto; }
@@ -173,6 +175,7 @@ export function startBotGroups({ backup = null } = {}) {
     heads.clear()
     for (const name of ['data-obg-on', 'data-obg-rows', 'data-obg-hidden']) for (const n of document.querySelectorAll(`[${name}]`)) n.removeAttribute(name)
     if (view) for (const row of view.holder.children) row.style.removeProperty('order')
+    view?.slot.classList.remove(SCROLLBAR)
     view = null
     sections = []
   }
@@ -227,6 +230,7 @@ export function startBotGroups({ backup = null } = {}) {
       sections = layout(config, [...view.rows.keys()])
       for (const n of [view.slot, view.list]) n.toggleAttribute('data-obg-on', true)
       view.holder.toggleAttribute('data-obg-rows', true)
+      if (!view.slot.classList.contains(SCROLLBAR)) view.slot.classList.add(SCROLLBAR)
 
       const shown = sections.filter((s) => s.id !== UNGROUPED || s.bots.length > 0 || config.groups.length === 0)
       for (const [id, head] of heads) {

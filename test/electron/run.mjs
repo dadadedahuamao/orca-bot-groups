@@ -117,6 +117,9 @@ try {
     await page(`(() => { const h = [...document.querySelectorAll('.obg-head')].find(x => x.querySelector('.obg-name').textContent === '临时'); h.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })); const del = () => [...document.querySelectorAll('.obg-menu button')].at(-1).click(); del(); del() })()`)
     assert.equal(await page(`document.querySelectorAll('.obg-head').length`), 2)
   })
+  await check('滚动区域沿用 Orca 的细滚动条', async () => {
+    assert.equal(await page(`document.querySelector('[data-bot-sidebar-list-slot]').classList.contains('bot-sidebar-scrollbar')`), true)
+  })
   await check('搜索时还原列表，清空后恢复分组', async () => {
     await page(`(() => { const i = document.querySelector('[data-bot-sidebar-search] input'); i.value = '选'; i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
     assert.equal(await page(`document.querySelectorAll('.obg-head, [data-obg-on], [data-obg-rows], [data-obg-hidden]').length`), 0)
@@ -148,7 +151,7 @@ try {
   })
   await check('还原后不留痕迹，重载也不再出现', async () => {
     await runInMain(pid, mainExpression({ remove: true }))
-    const left = `document.querySelectorAll('.obg-head, [data-obg-on], [data-obg-rows], [data-obg-hidden]').length + document.adoptedStyleSheets.length + [...document.querySelectorAll('[data-index]')].filter(n => n.style.order).length`
+    const left = `document.querySelectorAll('.obg-head, [data-obg-on], [data-obg-rows], [data-obg-hidden], .bot-sidebar-scrollbar').length + document.adoptedStyleSheets.length + [...document.querySelectorAll('[data-index]')].filter(n => n.style.order).length`
     assert.equal(await page(left), 0)
     await page(`setTimeout(() => location.reload(), 50)`)
     await sleep(800)
