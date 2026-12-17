@@ -7,6 +7,20 @@ const STORE_KEY = 'orcaBotGroupsWin.v1'
 // Orca 为 Bots 列表定义的细滚动条样式，滚动改到外层后由外层沿用
 const SCROLLBAR = 'bot-sidebar-scrollbar'
 
+// 管理弹窗使用的图标路径
+const ICONS = {
+  all: ['M4.5 3h4A1.5 1.5 0 0 1 10 4.5v4A1.5 1.5 0 0 1 8.5 10h-4A1.5 1.5 0 0 1 3 8.5v-4A1.5 1.5 0 0 1 4.5 3Z', 'M15.5 3h4A1.5 1.5 0 0 1 21 4.5v4a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 14 8.5v-4A1.5 1.5 0 0 1 15.5 3Z', 'M4.5 14h4a1.5 1.5 0 0 1 1.5 1.5v4A1.5 1.5 0 0 1 8.5 21h-4A1.5 1.5 0 0 1 3 19.5v-4A1.5 1.5 0 0 1 4.5 14Z', 'M15.5 14h4a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-4a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5Z'],
+  group: ['M4 20a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4l2 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2Z'],
+  inbox: ['M22 12h-6l-2 3h-4l-2-3H2', 'M5.5 5 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-7Z'],
+  search: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z', 'm20 20-4-4'],
+  plus: ['M12 5v14', 'M5 12h14'],
+  more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+  close: ['M18 6 6 18', 'M6 6l12 12'],
+  check: ['m5 12 5 5L20 7'],
+  down: ['m6 9 6 6 6-6'],
+  up: ['m18 15-6-6-6 6']
+}
+
 const CSS = `
 [data-bot-sidebar-list-slot][data-obg-on] { overflow-x: hidden; overflow-y: auto; }
 [data-bot-sidebar-list][data-obg-on] { overflow: visible !important; flex: none !important; max-height: none !important; }
@@ -44,19 +58,66 @@ const CSS = `
 .obg-move > span { flex: 1; }
 .obg-menu hr { margin: 4px; border: 0; border-top: 1px solid var(--border); }
 .obg-danger { color: var(--destructive) !important; }
-.obg-mask { position: fixed; inset: 0; z-index: 2147482000; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / .35); -webkit-app-region: no-drag; }
-.obg-dialog { display: flex; flex-direction: column; width: min(720px, calc(100vw - 48px)); max-height: min(560px, calc(100vh - 48px)); border: 1px solid var(--border); border-radius: 12px; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 16px 48px rgb(0 0 0 / .24); font-size: 13px; outline: none; }
-.obg-dialog header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 600; }
-.obg-cols { display: grid; grid-template-columns: 1fr 1fr; min-height: 220px; overflow: hidden; }
-.obg-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 16px; overflow-y: auto; }
-.obg-col + .obg-col { border-left: 1px solid var(--border); }
-.obg-col h3 { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
-.obg-item { display: flex; align-items: center; gap: 4px; min-height: 30px; }
-.obg-item > .obg-name { flex: 1; }
-.obg-item select { width: 46%; height: 26px; border: 1px solid var(--border); border-radius: 5px; background: var(--background); color: var(--foreground); font: inherit; }
-.obg-button { align-self: flex-start; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); font: inherit; cursor: pointer; }
-.obg-button:hover { background: var(--accent); }
-.obg-hint { color: var(--muted-foreground); font-size: 12px; }
+.obg-mask { position: fixed; inset: 0; z-index: 2147482000; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / .4); -webkit-app-region: no-drag; }
+.obg-dialog { --obg-hover: color-mix(in srgb, var(--foreground) 5%, transparent); --obg-on: color-mix(in srgb, var(--foreground) 9%, transparent); --obg-faint: color-mix(in srgb, var(--muted-foreground) 72%, transparent); display: grid; grid-template-columns: 212px 1fr; width: min(780px, calc(100vw - 48px)); height: min(520px, calc(100vh - 48px)); overflow: hidden; border-radius: 16px; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent), 0 24px 60px -12px rgb(0 0 0 / .35); font-size: 13px; outline: none; }
+:is(.obg-dialog, .obg-sub) ::-webkit-scrollbar, .obg-sub::-webkit-scrollbar { width: 8px; }
+:is(.obg-dialog, .obg-sub) ::-webkit-scrollbar-track, .obg-sub::-webkit-scrollbar-track { background: transparent; }
+:is(.obg-dialog, .obg-sub) ::-webkit-scrollbar-thumb, .obg-sub::-webkit-scrollbar-thumb { border: 1.5px solid transparent; border-radius: 9999px; background: color-mix(in srgb, var(--muted-foreground) 32%, transparent) padding-box; }
+.obg-dialog [hidden] { display: none !important; }
+.obg-dialog button { font: inherit; color: inherit; }
+.obg-dialog :is(button, input):focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.obg-dialog svg { width: 16px; height: 16px; flex: none; }
+.obg-rail { display: flex; flex-direction: column; min-height: 0; padding: 18px 10px 10px; border-right: 1px solid var(--border); background: color-mix(in srgb, var(--foreground) 3%, transparent); }
+.obg-rail h2 { margin: 0 10px 14px; font-size: 15px; font-weight: 600; }
+.obg-groups { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
+.obg-nav { display: flex; align-items: center; gap: 8px; flex: none; width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: none; text-align: left; cursor: pointer; transition: background .12s; }
+.obg-nav:hover { background: var(--obg-hover); }
+.obg-nav[aria-current="true"] { background: var(--obg-on); font-weight: 500; }
+.obg-nav.obg-drop { box-shadow: inset 0 0 0 1.5px var(--foreground); }
+.obg-nav svg, .obg-num { color: var(--obg-faint); }
+.obg-nav .obg-name { flex: 1; }
+.obg-num { font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.obg-rule { flex: none; height: 1px; margin: 8px 10px; background: var(--border); }
+.obg-new { margin-top: 6px; color: var(--muted-foreground); }
+.obg-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.obg-top { display: flex; align-items: center; gap: 4px; padding: 16px 14px 12px 22px; }
+.obg-title { flex: 1; min-width: 0; height: 30px; font-size: 17px; font-weight: 600; line-height: 30px; }
+.obg-title input { width: 100%; max-width: 260px; height: 30px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; text-overflow: ellipsis; }
+.obg-title input:hover, .obg-title input:focus { background: var(--obg-hover); }
+.obg-dialog .obg-icon { width: 28px; height: 28px; border-radius: 8px; color: var(--muted-foreground); }
+.obg-search { display: flex; align-items: center; gap: 8px; flex: none; height: 32px; margin: 0 22px 8px; padding: 0 10px; border-radius: 9px; background: var(--obg-hover); color: var(--obg-faint); }
+.obg-search:focus-within { box-shadow: 0 0 0 1.5px var(--ring); }
+.obg-search input { width: 100%; min-width: 0; border: 0; background: none; color: var(--foreground); font: inherit; outline: none !important; }
+.obg-search input::placeholder { color: var(--obg-faint); }
+.obg-list { flex: 1; min-height: 0; padding: 2px 12px 76px; overflow-y: auto; }
+.obg-row { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 10px; border-radius: 11px; cursor: default; user-select: none; transition: background .12s; }
+.obg-row:hover { background: var(--obg-hover); }
+.obg-row.obg-on { background: var(--obg-on); }
+.obg-check { display: grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: inset 0 0 0 1.5px var(--obg-faint); cursor: pointer; }
+.obg-check svg { width: 12px; height: 12px; stroke-width: 3; visibility: hidden; }
+.obg-check[aria-checked="true"] { background: var(--primary); color: var(--primary-foreground, var(--background)); box-shadow: none; }
+.obg-check[aria-checked="true"] svg { visibility: visible; }
+.obg-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--obg-on); font-weight: 600; pointer-events: none; }
+.obg-avatar > * { margin: 0 !important; }
+.obg-avatar:has(> *) { background: none; }
+.obg-info { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
+.obg-info .obg-name { font-size: 13.5px; font-weight: 500; }
+.obg-info .obg-from { overflow: hidden; color: var(--muted-foreground); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.obg-pill { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 150px; height: 28px; padding: 0 8px 0 10px; border: 0; border-radius: 8px; background: none; color: var(--muted-foreground) !important; font-size: 12.5px !important; cursor: pointer; }
+.obg-pill svg { width: 13px; height: 13px; }
+.obg-pill:hover { background: var(--popover); color: var(--foreground) !important; box-shadow: 0 0 0 1px var(--border); }
+.obg-pill.obg-quiet { opacity: 0; }
+.obg-row:hover .obg-quiet, .obg-row:focus-within .obg-quiet { opacity: 1; }
+.obg-bar { position: absolute; bottom: 16px; left: 50%; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 6px 0 16px; border-radius: 13px; background: var(--primary); color: var(--primary-foreground, var(--background)); box-shadow: 0 10px 30px -6px rgb(0 0 0 / .4); transform: translateX(-50%); white-space: nowrap; }
+.obg-bar button { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: none; cursor: pointer; }
+.obg-bar .obg-go { margin-left: 10px; background: var(--primary-foreground, var(--background)); color: var(--primary); font-weight: 500; }
+.obg-bar .obg-cancel { opacity: .75; }
+.obg-bar .obg-cancel:hover { opacity: 1; }
+.obg-empty { display: grid; place-content: center; justify-items: center; gap: 6px; height: 100%; color: var(--muted-foreground); text-align: center; }
+.obg-empty b { color: var(--foreground); font-size: 14px; font-weight: 500; }
+.obg-ghost { position: fixed; z-index: 2147483000; padding: 6px 12px; border-radius: 9px; background: var(--primary); color: var(--primary-foreground, var(--background)); box-shadow: 0 8px 24px rgb(0 0 0 / .25); font-size: 12.5px; pointer-events: none; }
+@media (max-width: 640px) { .obg-dialog { grid-template-columns: 150px 1fr; } }
+@media (prefers-reduced-motion: reduce) { .obg-dialog * { transition: none !important; } }
 `
 
 /** 启动分组界面；重复调用时先清理旧实例，返回当前状态 */
@@ -156,6 +217,24 @@ export function startBotGroups({ backup = null } = {}) {
     const title = row?.querySelector('[data-worktree-title-inline-rename]')?.cloneNode(true)
     title?.querySelectorAll('.sr-only').forEach((n) => n.remove())
     return title?.textContent.trim() || row?.textContent.trim().slice(0, 30) || '未命名 Bot'
+  }
+
+  /** 复制 Bot 在侧边栏中的头像，读不到时使用名称首字 */
+  function botAvatar(key) {
+    const source = view?.rows.get(key)?.querySelector('[data-worktree-card-surface] .size-8')
+    if (!source) return el('span', { class: 'obg-avatar', 'aria-hidden': 'true', text: [...botName(key)][0] })
+    const copy = source.cloneNode(true)
+    for (const n of [copy, ...copy.querySelectorAll('[id]')]) n.removeAttribute('id')
+    return el('span', { class: 'obg-avatar', 'aria-hidden': 'true' }, copy)
+  }
+
+  /** 说明是群聊，还是来自本机或其他设备的 Bot，其他设备断开时一并注明 */
+  function botSource(key) {
+    const card = view?.rows.get(key)?.querySelector('[data-worktree-card-surface]')
+    if (card?.querySelector('[data-testid="bot-group-faces"]')) return '群聊'
+    if (key.startsWith('local/')) return '本机'
+    const text = card?.textContent ?? ''
+    return /已断开连接|离线|disconnected|offline/i.test(text) ? '其他设备 · 已断开连接' : '其他设备'
   }
 
   /** 判断 Bot 是否有未读或等待处理的内容 */
@@ -265,6 +344,7 @@ export function startBotGroups({ backup = null } = {}) {
         if (child.querySelector('[data-bot-sidebar-entry]')) before = false
         else setOrder(child, before ? 0 : order)
       }
+      manager?.sync()
     } catch (e) {
       log('分组显示失败，已还原列表', e)
       clearView()
@@ -350,11 +430,33 @@ export function startBotGroups({ backup = null } = {}) {
     button.style.width = 'auto'
   }
 
-  /** 关闭分组菜单 */
+  /** 关闭分组菜单，焦点仍在菜单内时还给打开它的按钮 */
   function closeMenu() {
-    menu?.node.remove()
-    heads.get(menu?.id)?.classList.remove('obg-menu-open')
+    if (!menu) return
+    const { node, id, from } = menu
+    const focused = node.contains(document.activeElement)
     menu = null
+    node.remove()
+    heads.get(id)?.classList.remove('obg-menu-open')
+    if (focused && from?.isConnected) from.focus()
+    if (manager && !manager.dialog.contains(document.activeElement)) manager.dialog.focus()
+  }
+
+  /** 创建菜单项，点击后先关闭菜单再执行；current 为真时显示勾选并禁用 */
+  function menuItem(text, run, { disabled = false, current = false } = {}) {
+    return el('button', { type: 'button', role: 'menuitem', disabled: disabled || current, onclick: () => (closeMenu(), run()) }, el('span', { class: 'obg-name', text }), current ? '✓' : '')
+  }
+
+  /** 把菜单显示在指定位置并限制在窗口内，above 为真时显示在该位置上方 */
+  function showMenu(node, x, y, { id = null, from = null, above = false } = {}) {
+    document.body.append(node)
+    const r = node.getBoundingClientRect()
+    const top = above ? y - r.height : y
+    node.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`
+    node.style.top = `${Math.max(8, Math.min(top, innerHeight - r.height - 8))}px`
+    heads.get(id)?.classList.add('obg-menu-open')
+    menu = { node, id, from }
+    node.focus()
   }
 
   /** 在指定位置打开分组菜单，并限制在窗口内 */
@@ -362,20 +464,14 @@ export function startBotGroups({ backup = null } = {}) {
     closeMenu()
     const at = config.groups.findIndex((g) => g.id === id)
     const real = at >= 0
-    const item = (text, run, disabled = false) => el('button', { type: 'button', role: 'menuitem', text, disabled, onclick: () => (closeMenu(), run()) })
+    const item = (text, run, disabled = false) => menuItem(text, run, { disabled })
     const node = el('div', { class: 'obg-menu', role: 'menu', tabindex: '-1' })
     if (real) node.append(item('重命名分组', () => startRename(id)))
     node.append(item('新建分组', () => createGroup(id)))
     if (real) node.append(item('上移分组', () => commit(moveGroup(config, id, -1)), at === 0), item('下移分组', () => commit(moveGroup(config, id, 1)), at === config.groups.length - 1))
-    node.append(el('hr'), item('全部折叠', () => commit(setCollapsed(config, null, true))), item('全部展开', () => commit(setCollapsed(config, null, false))), item('管理分组与 Bot…', openManager))
+    node.append(el('hr'), item('全部折叠', () => commit(setCollapsed(config, null, true))), item('全部展开', () => commit(setCollapsed(config, null, false))), item('管理分组…', () => openManager(id)))
     if (real) node.append(el('hr'), el('button', { type: 'button', role: 'menuitem', class: 'obg-danger', text: '删除分组', onclick: (e) => confirmDelete(e.currentTarget, id, closeMenu) }))
-    document.body.append(node)
-    const r = node.getBoundingClientRect()
-    node.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`
-    node.style.top = `${Math.max(8, Math.min(y, innerHeight - r.height - 8))}px`
-    heads.get(id)?.classList.add('obg-menu-open')
-    menu = { node, id }
-    node.focus()
+    showMenu(node, x, y, { id })
   }
 
   /** 记录右键点中的 Bot；点中的是多选中的一个时，记录全部选中的 Bot */
@@ -458,53 +554,149 @@ export function startBotGroups({ backup = null } = {}) {
     manager = null
   }
 
-  /** 打开管理弹窗：左侧编辑分组，右侧选择每个 Bot 所属分组 */
-  function openManager() {
+  /** 打开管理弹窗：左侧选择分组，右侧管理该分组中的 Bot；groupId 为打开时选中的分组 */
+  function openManager(groupId = null) {
     closeMenu()
     if (manager) return manager.dialog.focus()
-    const left = el('div', { class: 'obg-col' })
-    const right = el('div', { class: 'obg-col' })
+    let current = groupId ?? config.groups[0]?.id ?? UNGROUPED
+    let query = ''
+    let signature = ''
+    const selected = new Set()
+    const present = () => [...(view?.rows.keys() ?? [])]
+    const all = () => sections.flatMap((s) => s.bots.map((key) => ({ key, group: s.id, groupName: s.name })))
+    const button = (className, label, name, run, props = {}) => el('button', { class: className, type: 'button', 'aria-label': label, 'data-k': label, onclick: run, ...props }, icon('', ...ICONS[name]))
+
+    const groups = el('div', { class: 'obg-groups' })
+    const title = el('div', { class: 'obg-title' })
+    const actions = button('obg-icon', '分组操作', 'more', () => openActions())
+    const search = el('input', { type: 'search', placeholder: '搜索全部 Bot', 'aria-label': '搜索全部 Bot', oninput: () => ((query = search.value.trim().toLowerCase()), render()) })
+    const list = el('div', { class: 'obg-list' })
+    const bar = el('div', { class: 'obg-bar', role: 'toolbar', 'aria-label': '批量操作' })
     const dialog = el(
       'div',
-      { class: 'obg-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': '管理分组与 Bot', tabindex: '-1' },
-      el('header', {}, '管理分组与 Bot', el('button', { class: 'obg-icon', type: 'button', 'aria-label': '关闭', text: '✕', onclick: closeManager })),
-      el('div', { class: 'obg-cols' }, left, right)
+      { class: 'obg-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': '管理分组', tabindex: '-1' },
+      el('nav', { class: 'obg-rail', 'aria-label': '分组' }, el('h2', { text: '管理分组' }), groups, el('button', { class: 'obg-nav obg-new', type: 'button', onclick: () => create() }, icon('', ...ICONS.plus), el('span', { class: 'obg-name', text: '新建分组' }))),
+      el('section', { class: 'obg-main' }, el('div', { class: 'obg-top' }, title, actions, button('obg-icon', '关闭', 'close', closeManager)), el('label', { class: 'obg-search' }, icon('', ...ICONS.search), search), list, bar)
     )
-    /** 按当前配置重画弹窗内容 */
-    const render = () => {
-      left.replaceChildren(
-        el('h3', { text: '分组' }),
-        ...config.groups.map((g, i) =>
-          el(
-            'div',
-            { class: 'obg-item' },
-            (() => {
-              const input = el('input', { class: 'obg-input', maxlength: '40', 'aria-label': '分组名称', onchange: () => commit(renameGroup(config, g.id, input.value)) })
-              input.value = g.name
-              return input
-            })(),
-            el('button', { class: 'obg-icon', type: 'button', 'aria-label': '上移', text: '↑', disabled: i === 0, onclick: () => commit(moveGroup(config, g.id, -1)) }),
-            el('button', { class: 'obg-icon', type: 'button', 'aria-label': '下移', text: '↓', disabled: i === config.groups.length - 1, onclick: () => commit(moveGroup(config, g.id, 1)) }),
-            el('button', { class: 'obg-icon', type: 'button', 'aria-label': '删除', text: '✕', onclick: (e) => confirmDelete(e.currentTarget, g.id) })
-          )
-        ),
-        el('button', { class: 'obg-button', type: 'button', text: '新建分组', onclick: () => commit(addGroup(config, newId(), '新分组')) })
-      )
-      const bots = sections.flatMap((s) => s.bots.map((key) => ({ key, group: s.id })))
-      right.replaceChildren(
-        el('h3', { text: 'Bot 所属分组' }),
-        ...bots.map(({ key, group }) => {
-          const select = el('select', { 'aria-label': `${botName(key)} 所属分组`, onchange: () => commit(moveBot(config, [...(view?.rows.keys() ?? [])], key, select.value)) }, ...sections.map((s) => el('option', { value: s.id, text: s.name })))
-          select.value = group
-          return el('div', { class: 'obg-item' }, el('span', { class: 'obg-name', text: botName(key) }), select)
+
+    /** 切换左侧选中的分组，同时清空搜索和勾选 */
+    function select(id) {
+      current = id
+      query = search.value = ''
+      selected.clear()
+      list.scrollTop = 0
+      render()
+    }
+
+    /** 新建分组并移入 keys 中的 Bot，随后直接编辑名称 */
+    function create(keys = []) {
+      const id = newId()
+      commit(moveBots(addGroup(config, id, '新分组'), present(), keys, id))
+      select(id)
+      const input = title.querySelector('input')
+      input?.focus()
+      input?.select()
+    }
+
+    /** 把 Bot 移到指定分组并清空勾选 */
+    function move(keys, id) {
+      selected.clear()
+      commit(moveBots(config, present(), keys, id))
+    }
+
+    /** 打开分组选择菜单，批量操作时显示在操作条上方 */
+    function openMove(from, keys) {
+      closeMenu()
+      const node = el('div', { class: 'obg-menu obg-sub', role: 'menu', tabindex: '-1' })
+      node.append(...sections.map((s) => menuItem(s.name, () => move(keys, s.id), { current: keys.every((k) => s.bots.includes(k)) })), el('hr'), menuItem('新建分组并移入…', () => create(keys)))
+      const r = from.getBoundingClientRect()
+      const above = bar.contains(from)
+      showMenu(node, r.left, above ? bar.getBoundingClientRect().top - 6 : r.bottom + 4, { from, above })
+    }
+
+    /** 打开当前分组的操作菜单 */
+    function openActions() {
+      closeMenu()
+      const at = config.groups.findIndex((g) => g.id === current)
+      if (at < 0) return
+      const id = current
+      const node = el('div', { class: 'obg-menu', role: 'menu', tabindex: '-1' })
+      node.append(menuItem('上移分组', () => commit(moveGroup(config, id, -1)), { disabled: at === 0 }), menuItem('下移分组', () => commit(moveGroup(config, id, 1)), { disabled: at === config.groups.length - 1 }), el('hr'), el('button', { type: 'button', role: 'menuitem', class: 'obg-danger', text: '删除分组', onclick: (e) => confirmDelete(e.currentTarget, id, closeMenu) }))
+      const r = actions.getBoundingClientRect()
+      showMenu(node, r.left, r.bottom + 4, { from: actions })
+    }
+
+    /** 画出左侧分组列表 */
+    function renderGroups() {
+      const nav = (id, name, image, count) => el('button', { class: 'obg-nav', type: 'button', 'data-k': `nav-${id}`, 'data-group': id, 'aria-current': String(!query && current === id), onclick: () => select(id) }, icon('', ...ICONS[image]), el('span', { class: 'obg-name', text: name }), el('span', { class: 'obg-num', text: String(count) }))
+      groups.replaceChildren(nav('all', '全部 Bot', 'all', all().length), el('div', { class: 'obg-rule' }), ...sections.map((s) => nav(s.id, s.name, s.id === UNGROUPED ? 'inbox' : 'group', s.bots.length)))
+    }
+
+    /** 画出右侧标题，普通分组的名称可直接编辑 */
+    function renderTitle() {
+      const group = query ? null : config.groups.find((g) => g.id === current)
+      actions.hidden = !group
+      if (!group) return title.replaceChildren(query ? '搜索结果' : current === 'all' ? '全部 Bot' : '未分组')
+      // 名称正在编辑时不重画，避免打断输入
+      const old = title.querySelector('input')
+      if (old && old === document.activeElement && old.dataset.group === group.id) return
+      const input = el('input', { maxlength: '40', 'aria-label': '分组名称', title: '点击修改名称', 'data-group': group.id, onchange: () => commit(renameGroup(config, group.id, input.value)) })
+      input.value = group.name
+      input.addEventListener('blur', () => (input.value = config.groups.find((g) => g.id === group.id)?.name ?? ''))
+      input.addEventListener('keydown', (e) => e.key === 'Enter' && !e.isComposing && dialog.focus())
+      title.replaceChildren(input)
+    }
+
+    /** 画出右侧 Bot 列表，搜索时显示全部分组中的匹配项 */
+    function renderList() {
+      const bots = all().filter((b) => (query ? botName(b.key).toLowerCase().includes(query) : current === 'all' || b.group === current))
+      const mixed = !!query || current === 'all'
+      list.replaceChildren(
+        ...bots.map(({ key, group, groupName }) => {
+          const name = botName(key)
+          const checked = selected.has(key)
+          const toggle = () => (selected.has(key) ? selected.delete(key) : selected.add(key), render())
+          const check = el('button', { class: 'obg-check', type: 'button', role: 'checkbox', 'aria-checked': String(checked), 'aria-label': `选择 ${name}`, 'data-k': `check-${key}` }, icon('', ...ICONS.check))
+          const pill = el('button', { class: `obg-pill${mixed ? '' : ' obg-quiet'}`, type: 'button', 'aria-label': `移动 ${name}`, 'data-k': `move-${key}`, onclick: (e) => (e.stopPropagation(), openMove(pill, [key])) }, el('span', { class: 'obg-name', text: mixed ? groupName : '移动到' }), icon('', ...ICONS.down))
+          return el('div', { class: `obg-row${checked ? ' obg-on' : ''}`, 'data-bot': key, 'data-group-of': group, onclick: toggle }, check, botAvatar(key), el('span', { class: 'obg-info' }, el('span', { class: 'obg-name', text: name }), el('span', { class: 'obg-from', text: botSource(key) })), pill)
         })
       )
-      if (!bots.length) right.append(el('span', { class: 'obg-hint', text: '没有读到 Bot。请展开左侧 Bots 列表并清空搜索后再试' }))
-      if (!dialog.contains(document.activeElement)) dialog.focus()
+      if (bots.length) return
+      const [head, hint] = !present().length ? ['没有读到 Bot', '请展开左侧 Bots 列表并清空搜索后再试'] : query ? ['没有找到 Bot', '换个名字试试'] : ['这个分组还没有 Bot', '从其他分组把 Bot 拖到左侧的分组名上']
+      list.append(el('div', { class: 'obg-empty' }, el('b', { text: head }), el('span', { text: hint })))
     }
+
+    /** 画出底部批量操作条，没有勾选时隐藏 */
+    function renderBar() {
+      bar.hidden = !selected.size
+      if (bar.hidden) return bar.replaceChildren()
+      const go = el('button', { class: 'obg-go', type: 'button', 'data-k': 'go', onclick: () => openMove(go, all().map((b) => b.key).filter((k) => selected.has(k))) }, '移动到', icon('', ...ICONS.up))
+      bar.replaceChildren(`已选 ${selected.size} 个`, go, el('button', { class: 'obg-cancel', type: 'button', 'data-k': 'cancel', text: '取消', onclick: () => (selected.clear(), render()) }))
+    }
+
+    /** 按当前状态重画弹窗，并保留焦点与滚动位置 */
+    function render() {
+      const here = new Set(present())
+      for (const k of selected) if (!here.has(k)) selected.delete(k)
+      if (current !== 'all' && !sections.some((s) => s.id === current)) current = config.groups.some((g) => g.id === current) ? current : UNGROUPED
+      const focus = document.activeElement?.dataset?.k
+      const top = list.scrollTop
+      renderGroups()
+      renderTitle()
+      renderList()
+      renderBar()
+      list.scrollTop = top
+      if (focus) [...dialog.querySelectorAll('[data-k]')].find((n) => n.dataset.k === focus)?.focus()
+      if (!dialog.contains(document.activeElement) && !menu) dialog.focus()
+      signature = describe()
+    }
+
+    /** 概括弹窗依赖的侧边栏内容，用于判断是否需要重画 */
+    const describe = () => JSON.stringify(all().map((b) => [b.key, b.group, botName(b.key), botSource(b.key)]))
+
     const node = el('div', { class: 'obg-mask' }, dialog)
     document.body.append(node)
-    manager = { node, dialog, render }
+    manager = { node, dialog, render, move, selected, sync: () => describe() !== signature && !drag && render() }
     render()
     dialog.focus()
   }
@@ -516,7 +708,14 @@ export function startBotGroups({ backup = null } = {}) {
       if (drag) return stop(), endDrag()
       if (sub) return stop(), closeSub()
       if (menu) return stop(), closeMenu()
-      if (manager && !e.isComposing) return stop(), closeManager()
+      if (manager && !e.isComposing) {
+        stop()
+        const input = document.activeElement
+        // 正在改名时先放弃修改，再按一次才关闭弹窗
+        if (!input?.closest?.('.obg-title')) return closeManager()
+        input.value = config.groups.find((g) => g.id === input.dataset.group)?.name ?? ''
+        manager.dialog.focus()
+      }
       return
     }
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
@@ -530,7 +729,7 @@ export function startBotGroups({ backup = null } = {}) {
     }
     if (manager) {
       if (e.key !== 'Tab') return
-      const items = [...manager.dialog.querySelectorAll('button:not(:disabled), input, select')]
+      const items = [...manager.dialog.querySelectorAll('button:not(:disabled), input')].filter((n) => n.offsetParent)
       const edge = e.shiftKey ? items[0] : items.at(-1)
       if (document.activeElement === edge || (e.shiftKey && document.activeElement === manager.dialog)) {
         stop()
@@ -553,6 +752,13 @@ export function startBotGroups({ backup = null } = {}) {
     // Orca 会把菜单外的按下视为关闭菜单，分组列表内的按下不能传给它，也不能抢走菜单的焦点
     if (sub?.node.contains(e.target)) return e.stopImmediatePropagation()
     if (menu && !menu.node.contains(e.target)) closeMenu()
+    if (manager) {
+      const row = e.button === 0 && e.target instanceof Element && !e.target.closest('button') ? e.target.closest('.obg-row') : null
+      if (!row || !manager.dialog.contains(row)) return
+      const key = row.dataset.bot
+      drag = { manager: true, keys: manager.selected.has(key) ? sections.flatMap((s) => s.bots).filter((k) => manager.selected.has(k)) : [key], row, x: e.clientX, y: e.clientY, moving: false, drop: null, line: null }
+      return
+    }
     if (!view || e.button !== 0 || !(e.target instanceof Element) || !view.holder.contains(e.target)) return
     const card = e.target.closest('[data-worktree-card-surface]')
     const row = card?.closest('[data-index]')
@@ -583,6 +789,7 @@ export function startBotGroups({ backup = null } = {}) {
   function onPointermove(e) {
     if (!drag || !view) return
     e.stopImmediatePropagation()
+    if (drag.manager) return moveInManager(e)
     if (!drag.moving) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return
       drag.moving = true
@@ -601,23 +808,41 @@ export function startBotGroups({ backup = null } = {}) {
     Object.assign(drag.line.style, { left: `${box.left + 8}px`, width: `${Math.max(0, box.width - 16)}px`, top: `${(drag.drop?.lineY ?? 0) - 1}px` })
   }
 
+  /** 在管理弹窗内拖动 Bot：显示跟随指针的提示，并标出指针下的分组 */
+  function moveInManager(e) {
+    if (!drag.moving) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return
+      drag.moving = true
+      drag.row.classList.add('obg-dragging')
+      drag.line = el('div', { class: 'obg-ghost', text: drag.keys.length > 1 ? `移动 ${drag.keys.length} 个 Bot` : botName(drag.keys[0]) })
+      document.body.append(drag.line)
+    }
+    e.preventDefault()
+    Object.assign(drag.line.style, { left: `${e.clientX + 12}px`, top: `${e.clientY + 8}px` })
+    const nav = document.elementFromPoint(e.clientX, e.clientY)?.closest('.obg-nav[data-group]')
+    drag.drop = nav && nav.dataset.group !== 'all' ? nav.dataset.group : null
+    for (const n of manager.dialog.querySelectorAll('.obg-nav')) n.classList.toggle('obg-drop', !!drag.drop && n === nav)
+  }
+
   /** 清理拖拽状态 */
   function endDrag() {
     drag?.row.classList.remove('obg-dragging')
     drag?.line?.remove()
-    for (const h of heads.values()) h.classList.remove('obg-drop')
+    for (const n of document.querySelectorAll('.obg-drop')) n.classList.remove('obg-drop')
     drag = null
   }
 
   /** 松开指针时保存新位置，并拦截随后产生的点击，避免误打开 Bot */
   function onPointerup() {
     if (!drag) return
-    const { moving, key, drop } = drag
+    const { moving, key, keys, drop } = drag
+    const inManager = drag.manager
     endDrag()
     if (!moving) return
     const block = (ev) => (ev.preventDefault(), ev.stopImmediatePropagation())
     window.addEventListener('click', block, { capture: true, once: true })
     setTimeout(() => window.removeEventListener('click', block, { capture: true }), 0)
+    if (inManager) return void (drop && manager?.move(keys, drop))
     if (drop && view) commit(moveBot(config, [...view.rows.keys()], key, drop.group, drop.before))
   }
 

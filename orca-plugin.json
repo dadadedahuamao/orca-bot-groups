@@ -11,7 +11,7 @@
   "main": "main.mjs",
   "contributes": {
     "commands": [
-      { "id": "manage", "title": "Bot 分组：管理分组与 Bot" },
+      { "id": "manage", "title": "Bot 分组：管理分组" },
       { "id": "reload", "title": "Bot 分组：重新加载" },
       { "id": "restore", "title": "Bot 分组：停用并还原侧边栏" }
     ],
