@@ -16,7 +16,7 @@ test('找不到 Orca 主进程时写日志并提示，不抛出异常', { skip: 
     host: {
       call: async (method, params) => {
         if (method === 'storage.get') return { value: null }
-        if (method === 'statusBar.update') done(updates.push(params))
+        if (method === 'statusBar.update' && updates.push(params) && params.visible) done()
         return {}
       }
     }
@@ -24,5 +24,6 @@ test('找不到 Orca 主进程时写日志并提示，不抛出异常', { skip: 
   await finished
   assert.deepEqual([...commands.keys()].sort(), ['manage', 'reload', 'restore'])
   assert.match(logs[0], /加载分组失败：未找到 Orca 主进程/)
-  assert.equal(updates[0].tone, 'warning')
+  assert.deepEqual(updates[0], { id: 'groups', visible: false })
+  assert.equal(updates.at(-1).tone, 'warning')
 })

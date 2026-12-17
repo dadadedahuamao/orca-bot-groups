@@ -16,7 +16,7 @@
       { "id": "restore", "title": "Bot 分组：停用并还原侧边栏" }
     ],
     "statusBarItems": [
-      { "id": "groups", "text": "分组", "tooltip": "管理 Bot 分组", "icon": "layers", "tone": "neutral", "alignment": "left", "command": "manage" }
+      { "id": "groups", "text": "分组异常", "tooltip": "Bot 分组正在加载", "icon": "layers", "tone": "neutral", "alignment": "left", "command": "reload" }
     ]
   },
   "capabilities": [{ "kind": "storage:own" }]
