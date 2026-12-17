@@ -150,9 +150,12 @@ export function startBotGroups({ backup = null } = {}) {
     return { slot, list, holder, rows }
   }
 
-  /** 取得 Bot 名称，读不到时返回占位文字 */
+  /** 取得 Bot 名称，去掉 Orca 给读屏软件用的「未读：」等隐藏文字，读不到时返回占位文字 */
   function botName(key) {
-    return view?.rows.get(key)?.querySelector('[data-worktree-title-inline-rename]')?.textContent?.trim() || view?.rows.get(key)?.textContent?.trim().slice(0, 30) || '未命名 Bot'
+    const row = view?.rows.get(key)
+    const title = row?.querySelector('[data-worktree-title-inline-rename]')?.cloneNode(true)
+    title?.querySelectorAll('.sr-only').forEach((n) => n.remove())
+    return title?.textContent.trim() || row?.textContent.trim().slice(0, 30) || '未命名 Bot'
   }
 
   /** 判断 Bot 是否有未读或等待处理的内容 */
