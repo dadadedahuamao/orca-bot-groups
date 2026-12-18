@@ -1,7 +1,7 @@
 # Bot 分组
 
 <p>
-  <img src="https://img.shields.io/badge/Version-v1.3.0-2563eb" height="20" alt="Version v1.3.0" />
+  <img src="https://img.shields.io/badge/Version-v1.4.0-2563eb" height="20" alt="Version v1.4.0" />
   <img src="https://img.shields.io/badge/Orca-%3E%3D1.4.310-0f172a" height="20" alt="Orca >= 1.4.310" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-475569" height="20" alt="Platform Windows | macOS" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-d97706" height="20" alt="License All Rights Reserved" /></a>

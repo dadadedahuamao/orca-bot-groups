@@ -1,5 +1,12 @@
 # 更新日志
 
+## v1.4.0
+
+- 新增 macOS（Apple Silicon / Intel）平台支持，与 Windows 共用同一套插件与数据格式
+- 适配 macOS 进程查找（两段式 `/bin/ps` 避免路径含空格或截断，过滤 Helper、daemon 与孤儿进程）及 `SIGUSR1` 调试端口唤起
+- 优化跨平台交互：macOS 新增 `Option+↑` / `Option+↓` 切换 Bot（兼容 `Ctrl+↑` / `Ctrl+↓`），按下修饰键时不误触发拖拽，无主窗口时打开管理弹窗给出明确提示
+- 新增 Windows 与 macOS 双端 GitHub Actions 自动单元测试与 Electron 端到端测试
+
 ## v1.3.0
 
 - 重新设计分组管理界面：左侧选分组，右侧管理 Bot，支持搜索、勾选多个一起移动、拖到左侧分组和直接改名
