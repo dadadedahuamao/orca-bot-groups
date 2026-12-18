@@ -2,9 +2,10 @@
   "manifestVersion": 2,
   "id": "bot-groups-win",
   "name": "Bot 分组",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "在 Windows 与 macOS 版 Orca 左侧的 Bots 列表中加入可折叠、可拖拽的分组。",
   "author": { "name": "程小虎" },
+  "license": "LicenseRef-All-Rights-Reserved",
   "cover": {
     "path": "assets/cover.jpg",
     "alt": "Bot Groups 蓝橙双色文件夹与机器人分组，光标正在拖动悬浮机器人"
