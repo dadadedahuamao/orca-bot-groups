@@ -1,5 +1,9 @@
 # 更新日志
 
+## v1.4.4
+
+- 新增插件图标（`assets/icon.png` 及矢量源文件 `assets/icon.svg`），并在 `orca-plugin.json` 中配置 `icon` 字段
+
 ## v1.4.3
 
 - 在 `orca-plugin.json` 中补充 SPDX 许可证标识（`LicenseRef-All-Rights-Reserved`），以适配 Orca 社区插件目录自动校验

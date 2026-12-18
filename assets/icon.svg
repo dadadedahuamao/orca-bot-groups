@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#256aff"/>
+      <stop offset=".53" stop-color="#3223dc"/>
+      <stop offset="1" stop-color="#7015ee"/>
+    </linearGradient>
+    <linearGradient id="shell" x2=".25" y2="1">
+      <stop stop-color="white"/>
+      <stop offset=".58" stop-color="#edfaff"/>
+      <stop offset="1" stop-color="#96aaff"/>
+    </linearGradient>
+    <linearGradient id="ear" x2=".2" y2="1">
+      <stop stop-color="#9effff"/>
+      <stop offset=".45" stop-color="#28baff"/>
+      <stop offset="1" stop-color="#1650e1"/>
+    </linearGradient>
+    <linearGradient id="folder" x2=".25" y2="1">
+      <stop stop-color="#ffcd48"/>
+      <stop offset=".52" stop-color="#ff9215"/>
+      <stop offset="1" stop-color="#ff5810"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="60" fill="url(#sky)"/>
+  <g transform="rotate(-7 128 128)">
+    <rect x="36" y="101" width="184" height="124" rx="25" fill="#170677" opacity=".6"/>
+    <rect x="36" y="94" width="184" height="123" rx="24" fill="#cc390c"/>
+    <path d="M56 104V96a72 61 0 0 1 144 0v8" fill="none" stroke="#61deff" stroke-width="12"/>
+    <rect x="40" y="83" width="176" height="50" rx="22" fill="url(#ear)"/>
+    <rect x="60" y="46" width="136" height="113" rx="48" fill="url(#shell)"/>
+    <rect x="75" y="66" width="106" height="69" rx="30" fill="#101137"/>
+    <path d="M107 91v15m42-15v15" stroke="#3fffff" stroke-width="15" stroke-linecap="round"/>
+    <path d="M32 136Q30 119 48 119h42q10 0 17 8l9 10q5 6 15 6h79q17 0 14 17l-8 39q-4 20-24 20H65q-20 0-23-20Z" fill="url(#folder)"/>
+    <path d="M34 135Q33 121 48 121h42q9 0 16 8l9 10q5 6 16 6h79q14 0 12 14" fill="none" stroke="#ffe698" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>
