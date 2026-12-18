@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
@@ -19,11 +20,13 @@ jobs:
           node-version: 22
       - name: 运行单元测试
         run: npm test
-      - name: 运行 Electron 端到端测试
+      - name: 安装独立 Electron
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'obg-electron'
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           npm --prefix $dir install --no-save electron
-          $env:OBG_ELECTRON = node -e "console.log(require(process.argv[1]))" (Join-Path $dir 'node_modules/electron')
-          npm run test:electron
+          $pkg = Join-Path $dir 'node_modules/electron'
+          node -e "const fs = require('node:fs'); fs.appendFileSync(process.env.GITHUB_ENV, 'OBG_ELECTRON=' + require(process.argv[1]) + '\n')" $pkg
+      - name: 运行 Electron 端到端测试
+        run: npm run test:electron
