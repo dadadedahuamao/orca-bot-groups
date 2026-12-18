@@ -114,3 +114,19 @@ export function neighbor(sections, activeKey, step) {
   for (; i >= 0 && i < all.length; i += step) if (all[i].visible) return all[i].key
   return null
 }
+
+/** 判断指针是否位于从锚点通向子菜单面向边的梯形安全走廊内 */
+export function inCorridor(point, anchor, box, side) {
+  if (!point || !anchor || !box) return false
+  const pad = 8
+  const back = 6
+  const right = side !== 'left'
+  const x0 = right ? anchor.x - back : anchor.x + back
+  const x1 = right ? box.left : box.right
+  if (right ? point.x < x0 : point.x > x0) return false
+  if (right ? point.x >= x1 : point.x <= x1) return point.y >= box.top - pad && point.y <= box.bottom + pad
+  const t = right ? (point.x - x0) / (x1 - x0) : (x0 - point.x) / (x0 - x1)
+  const top = anchor.y - back + t * (box.top - pad - (anchor.y - back))
+  const bot = anchor.y + back + t * (box.bottom + pad - (anchor.y + back))
+  return point.y >= top && point.y <= bot
+}

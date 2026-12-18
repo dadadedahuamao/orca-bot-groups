@@ -1,4 +1,4 @@
-import { UNGROUPED, addGroup, emptyConfig, layout, moveBot, moveBots, moveGroup, neighbor, normalize, removeGroup, renameGroup, setCollapsed } from './model.js'
+import { UNGROUPED, addGroup, emptyConfig, inCorridor, layout, moveBot, moveBots, moveGroup, neighbor, normalize, removeGroup, renameGroup, setCollapsed } from './model.js'
 
 // 在 Orca 窗口内运行的分组界面
 // 只增加自己的节点、标记属性和样式，不移动也不删除 Orca 的节点
@@ -363,7 +363,7 @@ export function startBotGroups({ backup = null } = {}) {
   // 全局观察只用于发现列表被重建，回调开销保持最小
   const finder = new MutationObserver(() => {
     if (!observed?.isConnected) schedule()
-    if (sub && !sub.host.isConnected) closeSub()
+    if (sub && (!sub.host.isConnected || sub.host.getAttribute('data-state') === 'closed')) closeSub()
     if (target) extendHostMenu()
   })
 
@@ -488,6 +488,35 @@ export function startBotGroups({ backup = null } = {}) {
     target = { keys: selected.includes(key) ? selected : [key], until: performance.now() + 1500 }
   }
 
+  /** 取消待执行的分组列表收起定时器 */
+  function cancelSubClose() {
+    if (!sub?.timer) return
+    clearTimeout(sub.timer)
+    sub.timer = 0
+    sub.timerMode = null
+  }
+
+  /** 安排延迟收起分组列表：grace 模式随斜向移动续期（含总上限），fast 模式不重复重置 */
+  function scheduleSubClose(mode) {
+    if (!sub) return
+    const now = performance.now()
+    if (mode === 'grace') {
+      if (!sub.graceUntil) sub.graceUntil = now + 1200
+      const remain = sub.graceUntil - now
+      if (remain <= 0) mode = 'fast'
+      else {
+        cancelSubClose()
+        sub.timerMode = 'grace'
+        sub.timer = setTimeout(closeSub, Math.min(300, remain))
+        return
+      }
+    }
+    if (sub.timerMode === 'fast') return
+    cancelSubClose()
+    sub.timerMode = 'fast'
+    sub.timer = setTimeout(closeSub, 80)
+  }
+
   /** 在 Orca 的 Bot 右键菜单中加入「移动到分组」，放在最后一组操作之前 */
   function extendHostMenu() {
     if (performance.now() > target.until) return void (target = null)
@@ -497,10 +526,27 @@ export function startBotGroups({ backup = null } = {}) {
     target = null
     const sample = host.querySelector('[role="menuitem"]')
     const item = el('div', { class: `${sample?.className ?? ''} obg-move`, role: 'menuitem', 'aria-haspopup': 'menu' }, icon('size-4 shrink-0 text-muted-foreground', 'M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H2', 'M2 13h10', 'm9 16 3-3-3-3'), el('span', { text: keys.length > 1 ? `移动 ${keys.length} 个到分组` : '移动到分组' }), icon('size-4 shrink-0 text-muted-foreground', 'm9 18 6-6-6-6'))
-    item.addEventListener('pointerenter', () => openSub(host, item, keys))
-    item.addEventListener('click', (e) => (e.stopPropagation(), openSub(host, item, keys)))
-    // 指针移到菜单的其他项时收起分组列表
-    host.addEventListener('pointerover', (e) => !item.contains(e.target) && closeSub())
+    /** 保持当前子菜单打开并刷新安全走廊锚点 */
+    const keepSub = (e, open = false) => {
+      if (open) openSub(host, item, keys)
+      if (!sub || sub.item !== item) return
+      cancelSubClose()
+      sub.graceUntil = 0
+      if (e && e.type !== 'click') sub.anchor = { x: e.clientX, y: e.clientY }
+    }
+    /** 仅在指针真正移到其他菜单项时，结合安全走廊决定是否收起分组列表 */
+    const onHostPointer = (e) => {
+      if (!sub || sub.host !== host || item.contains(e.target)) return
+      const over = e.target instanceof Element ? e.target.closest('[role="menuitem"]') : null
+      if (!over || over === item) return
+      const safe = inCorridor({ x: e.clientX, y: e.clientY }, sub.anchor, sub.node.getBoundingClientRect(), sub.side)
+      scheduleSubClose(safe ? 'grace' : 'fast')
+    }
+    item.addEventListener('pointerenter', (e) => keepSub(e, true))
+    item.addEventListener('pointermove', (e) => keepSub(e, false))
+    item.addEventListener('click', (e) => (e.stopPropagation(), keepSub(e, true)))
+    host.addEventListener('pointerover', onHostPointer)
+    host.addEventListener('pointermove', onHostPointer)
     const line = [...host.querySelectorAll('[role="separator"]')].at(-1)
     if (line) line.before(line.cloneNode(), item)
     else host.append(item)
@@ -508,8 +554,10 @@ export function startBotGroups({ backup = null } = {}) {
 
   /** 收起分组列表 */
   function closeSub() {
-    sub?.node.remove()
-    sub?.item.classList.remove('obg-open')
+    if (!sub) return
+    cancelSubClose()
+    sub.node.remove()
+    sub.item.classList.remove('obg-open')
     sub = null
   }
 
@@ -532,13 +580,23 @@ export function startBotGroups({ backup = null } = {}) {
         })
       })
     )
+    const enterSub = () => {
+      if (!sub || sub.node !== node) return
+      cancelSubClose()
+      sub.anchor = null
+      sub.graceUntil = 0
+    }
+    node.addEventListener('pointerenter', enterSub)
+    node.addEventListener('pointermove', enterSub)
     document.body.append(node)
+    const h = host.getBoundingClientRect()
     const a = item.getBoundingClientRect()
     const r = node.getBoundingClientRect()
-    node.style.left = `${a.right + r.width + 8 <= innerWidth ? a.right + 4 : Math.max(8, a.left - r.width - 4)}px`
+    const side = h.right + r.width + 8 <= innerWidth ? 'right' : 'left'
+    node.style.left = `${side === 'right' ? h.right + 2 : Math.max(8, h.left - r.width - 2)}px`
     node.style.top = `${Math.max(8, Math.min(a.top - 4, innerHeight - r.height - 8))}px`
     item.classList.add('obg-open')
-    sub = { node, item, host }
+    sub = { node, item, host, side, anchor: null, timer: 0, timerMode: null, graceUntil: 0 }
   }
 
   /** 用 ESC 关闭 Orca 的菜单，等它移除并归还焦点后再继续，避免打断随后的命名 */

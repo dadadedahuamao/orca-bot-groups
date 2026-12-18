@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { UNGROUPED, addGroup, emptyConfig, layout, moveBot, moveBots, moveGroup, neighbor, normalize, removeGroup, renameGroup, setCollapsed } from '../src/model.js'
+import { UNGROUPED, addGroup, emptyConfig, inCorridor, layout, moveBot, moveBots, moveGroup, neighbor, normalize, removeGroup, renameGroup, setCollapsed } from '../src/model.js'
 import { mainExpression, parsePs, pickMainPid, rendererSource } from '../src/inject.mjs'
 
 const bots = ['a', 'b', 'c', 'd']
@@ -103,6 +103,32 @@ test('解析 macOS ps 输出并定位主进程，排除 Helper、daemon 与孤�
   assert.equal(pickMainPid(processes, 600), null)
   assert.equal(pickMainPid(processes, 601), null)
   assert.equal(pickMainPid(processes, 602), null)
+})
+
+test('子菜单安全走廊同时支持向右、向左展开与边界情形', () => {
+  const rightBox = { left: 300, right: 470, top: 180, bottom: 320 }
+  const rightAnchor = { x: 240, y: 200 }
+  // 水平向右、斜向右上方与斜向右下方均在安全走廊内
+  assert.equal(inCorridor({ x: 270, y: 200 }, rightAnchor, rightBox, 'right'), true)
+  assert.equal(inCorridor({ x: 270, y: 255 }, rightAnchor, rightBox, 'right'), true)
+  assert.equal(inCorridor({ x: 270, y: 188 }, rightAnchor, rightBox, 'right'), true)
+  // 垂直偏离或向左反方向撤回不在安全走廊内
+  assert.equal(inCorridor({ x: 242, y: 150 }, rightAnchor, rightBox, 'right'), false)
+  assert.equal(inCorridor({ x: 242, y: 260 }, rightAnchor, rightBox, 'right'), false)
+  assert.equal(inCorridor({ x: 220, y: 200 }, rightAnchor, rightBox, 'right'), false)
+
+  // 左侧展开镜像判定
+  const leftBox = { left: 100, right: 270, top: 180, bottom: 320 }
+  const leftAnchor = { x: 330, y: 200 }
+  assert.equal(inCorridor({ x: 300, y: 200 }, leftAnchor, leftBox, 'left'), true)
+  assert.equal(inCorridor({ x: 300, y: 255 }, leftAnchor, leftBox, 'left'), true)
+  assert.equal(inCorridor({ x: 350, y: 200 }, leftAnchor, leftBox, 'left'), false)
+  assert.equal(inCorridor({ x: 328, y: 150 }, leftAnchor, leftBox, 'left'), false)
+
+  // 极端窄屏重叠时不出现异常，参数缺失返回 false
+  assert.equal(inCorridor({ x: 295, y: 220 }, { x: 305, y: 200 }, rightBox, 'right'), false)
+  assert.equal(inCorridor({ x: 305, y: 220 }, { x: 305, y: 200 }, rightBox, 'right'), true)
+  assert.equal(inCorridor({ x: 270, y: 200 }, null, rightBox, 'right'), false)
 })
 
 test('注入代码语法正确', async () => {

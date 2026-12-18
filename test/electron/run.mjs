@@ -94,19 +94,89 @@ try {
   })
   await shot('collapsed.png')
   const MENU = `({ host: document.querySelectorAll('[data-slot="context-menu-content"][data-state="open"]').length, sub: document.querySelectorAll('.obg-sub').length })`
+  const rect = (sel) => page(`(() => { const r = ${sel}.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } })()`)
   const rightClick = async (sel) => { const p = await center(sel); await input([{ type: 'mouseDown', button: 'right', clickCount: 1, x: p.x, y: p.y }, { type: 'mouseUp', button: 'right', clickCount: 1, x: p.x, y: p.y }]) }
   const hover = async (sel) => { const p = await center(sel); await input([{ type: 'mouseMove', x: p.x - 3, y: p.y }, { type: 'mouseMove', x: p.x, y: p.y }]) }
   const press = async (sel) => { const p = await center(sel); await input([{ type: 'mouseMove', x: p.x, y: p.y }, { type: 'mouseDown', button: 'left', clickCount: 1, x: p.x, y: p.y }, { type: 'mouseUp', button: 'left', clickCount: 1, x: p.x, y: p.y }]); await sleep(400) }
   const pick = (text) => `[...document.querySelectorAll('.obg-sub button')].find(b => b.textContent.startsWith('${text}'))`
-  await check('右键把 Bot 移到已有分组', async () => {
+  await check('右键把 Bot 移到已有分组（慢速滑过主菜单边框与缝隙不消失）', async () => {
     await rightClick(row(5))
     await hover(`document.querySelector('.obg-move')`)
     assert.deepEqual(await page(MENU), { host: 1, sub: 1 })
     assert.equal(await page(`${pick('未分组')}.disabled`), true)
     await shot('move-menu.png')
+    const hostRect = await rect(`document.querySelector('[data-slot="context-menu-content"][data-state="open"]')`)
+    const moveRect = await rect(`document.querySelector('.obg-move')`)
+    const destRect = await rect(pick('内容域'))
+    // 依次经过菜单项右缘、主菜单右侧 padding/border、主子菜单缝隙，再落到子菜单选项上点击
+    await input([
+      { type: 'mouseMove', x: moveRect.right - 2, y: moveRect.y },
+      { type: 'mouseMove', x: hostRect.right - 2, y: moveRect.y },
+      { type: 'mouseMove', x: hostRect.right + 1, y: moveRect.y },
+      { type: 'mouseMove', x: destRect.x, y: destRect.y }
+    ])
+    assert.deepEqual(await page(MENU), { host: 1, sub: 1 })
     await press(pick('内容域'))
     assert.deepEqual(await page(MENU), { host: 0, sub: 0 })
     assert.equal(await page(`document.querySelector('.obg-count').textContent`), '3')
+  })
+  await check('斜向擦过相邻菜单项不误关，垂直切换与停留在相邻项时正常收起', async () => {
+    await rightClick(row(4))
+    await hover(`document.querySelector('.obg-move')`)
+    const moveRect = await rect(`document.querySelector('.obg-move')`)
+    const delRect = await rect(`[...document.querySelectorAll('[data-slot="context-menu-content"] [role="menuitem"]')].find(n => n.textContent.includes('删除'))`)
+    const renameRect = await rect(`[...document.querySelectorAll('[data-slot="context-menu-content"] [role="menuitem"]')].find(n => n.textContent.includes('重命名'))`)
+    const bottomDest = await rect(pick('新建分组'))
+    // 从「移动到分组」斜向右下方擦过「删除 bot」进入子菜单底部选项，子菜单应保持打开
+    await input([
+      { type: 'mouseMove', x: moveRect.x, y: moveRect.y },
+      { type: 'mouseMove', x: Math.round((moveRect.x + delRect.right) / 2), y: delRect.y },
+      { type: 'mouseMove', x: bottomDest.x, y: bottomDest.y }
+    ])
+    assert.deepEqual(await page(MENU), { host: 1, sub: 1 })
+    // 从子菜单主动切回主菜单「重命名」后迅速收起
+    await input([
+      { type: 'mouseMove', x: renameRect.x, y: renameRect.y },
+      { type: 'mouseMove', x: renameRect.x + 2, y: renameRect.y }
+    ])
+    assert.deepEqual(await page(MENU), { host: 1, sub: 0 })
+    // 重新展开后垂直移到「重命名」并在其上微移，应迅速收起
+    await hover(`document.querySelector('.obg-move')`)
+    assert.deepEqual(await page(MENU), { host: 1, sub: 1 })
+    await input([
+      { type: 'mouseMove', x: renameRect.x, y: renameRect.y },
+      { type: 'mouseMove', x: renameRect.x - 2, y: renameRect.y }
+    ])
+    assert.deepEqual(await page(MENU), { host: 1, sub: 0 })
+    // 斜移到「删除 bot」安全走廊内后停住不动，超过宽限时间后自动收起
+    await hover(`document.querySelector('.obg-move')`)
+    assert.deepEqual(await page(MENU), { host: 1, sub: 1 })
+    await input([{ type: 'mouseMove', x: Math.round((moveRect.x + delRect.right) / 2), y: delRect.y }])
+    await sleep(320)
+    assert.deepEqual(await page(MENU), { host: 1, sub: 0 })
+    await input(key('Escape'))
+    assert.deepEqual(await page(MENU), { host: 0, sub: 0 })
+  })
+  await check('右侧放不下时分组列表向左展开，向左慢速滑过边框同样不消失', async () => {
+    await rightClick(row(4))
+    await page(`document.querySelector('[data-slot="context-menu-content"][data-state="open"]').style.left = '680px'`)
+    await hover(`document.querySelector('.obg-move')`)
+    assert.deepEqual(await page(MENU), { host: 1, sub: 1 })
+    const hostRect = await rect(`document.querySelector('[data-slot="context-menu-content"][data-state="open"]')`)
+    const subRect = await rect(`document.querySelector('.obg-sub')`)
+    const moveRect = await rect(`document.querySelector('.obg-move')`)
+    const destRect = await rect(pick('内容域'))
+    assert.ok(subRect.right <= hostRect.left, `期望子菜单在左侧展开，实际 sub.right=${subRect.right}, host.left=${hostRect.left}`)
+    await input([
+      { type: 'mouseMove', x: moveRect.left + 2, y: moveRect.y },
+      { type: 'mouseMove', x: hostRect.left + 2, y: moveRect.y },
+      { type: 'mouseMove', x: hostRect.left - 1, y: moveRect.y },
+      { type: 'mouseMove', x: destRect.x, y: destRect.y }
+    ])
+    assert.deepEqual(await page(MENU), { host: 1, sub: 1 })
+    await input(key('Escape'))
+    await input(key('Escape'))
+    assert.deepEqual(await page(MENU), { host: 0, sub: 0 })
   })
   await check('分组列表打开时 ESC 只关闭分组列表，再按才关闭菜单', async () => {
     await rightClick(row(5 - 1))
