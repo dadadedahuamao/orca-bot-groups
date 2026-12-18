@@ -125,6 +125,7 @@ export function startBotGroups({ backup = null } = {}) {
   window.__orcaBotGroupsWin?.dispose()
 
   const abort = new AbortController()
+  const isMac = /Mac/i.test(navigator.platform || navigator.userAgent)
   const on = (target, type, fn, capture = true) => target.addEventListener(type, fn, { capture, signal: abort.signal })
   const log = (...args) => console.info('[Bot 分组]', ...args)
   const sheet = new CSSStyleSheet()
@@ -701,7 +702,7 @@ export function startBotGroups({ backup = null } = {}) {
     dialog.focus()
   }
 
-  /** 处理 ESC、弹窗内 Tab 循环、菜单方向键和 Ctrl+↑/↓ 切换 Bot */
+  /** 处理 ESC、弹窗内 Tab 循环、菜单方向键和切换 Bot 快捷键（Win: Ctrl+↑/↓，Mac: Option+↑/↓ 或 Ctrl+↑/↓） */
   function onKeydown(e) {
     const stop = () => (e.preventDefault(), e.stopImmediatePropagation())
     if (e.key === 'Escape') {
@@ -737,7 +738,8 @@ export function startBotGroups({ backup = null } = {}) {
       }
       return
     }
-    if (!step || !view || !e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return
+    const switchBot = ((e.ctrlKey && !e.altKey) || (isMac && e.altKey && !e.ctrlKey)) && !e.shiftKey && !e.metaKey
+    if (!step || !view || !switchBot) return
     if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .xterm, .monaco-editor')) return
     stop()
     const key = neighbor(sections, activeKey(), step)
@@ -752,14 +754,15 @@ export function startBotGroups({ backup = null } = {}) {
     // Orca 会把菜单外的按下视为关闭菜单，分组列表内的按下不能传给它，也不能抢走菜单的焦点
     if (sub?.node.contains(e.target)) return e.stopImmediatePropagation()
     if (menu && !menu.node.contains(e.target)) closeMenu()
+    const hasModifier = e.ctrlKey || e.metaKey || e.shiftKey || e.altKey
     if (manager) {
-      const row = e.button === 0 && e.target instanceof Element && !e.target.closest('button') ? e.target.closest('.obg-row') : null
+      const row = e.button === 0 && !hasModifier && e.target instanceof Element && !e.target.closest('button') ? e.target.closest('.obg-row') : null
       if (!row || !manager.dialog.contains(row)) return
       const key = row.dataset.bot
       drag = { manager: true, keys: manager.selected.has(key) ? sections.flatMap((s) => s.bots).filter((k) => manager.selected.has(k)) : [key], row, x: e.clientX, y: e.clientY, moving: false, drop: null, line: null }
       return
     }
-    if (!view || e.button !== 0 || !(e.target instanceof Element) || !view.holder.contains(e.target)) return
+    if (!view || e.button !== 0 || hasModifier || !(e.target instanceof Element) || !view.holder.contains(e.target)) return
     const card = e.target.closest('[data-worktree-card-surface]')
     const row = card?.closest('[data-index]')
     if (!row || e.target.closest('button, a, input, textarea, [contenteditable="true"]')) return

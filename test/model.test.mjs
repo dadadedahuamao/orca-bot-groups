@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { UNGROUPED, addGroup, emptyConfig, layout, moveBot, moveBots, moveGroup, neighbor, normalize, removeGroup, renameGroup, setCollapsed } from '../src/model.js'
-import { mainExpression, pickMainPid, rendererSource } from '../src/inject.mjs'
+import { mainExpression, parsePs, pickMainPid, rendererSource } from '../src/inject.mjs'
 
 const bots = ['a', 'b', 'c', 'd']
 /** 取各分组的 Bot 列表，便于断言 */
@@ -73,6 +73,36 @@ test('沿父进程链定位主进程，忽略子进程与无关进程', () => {
   assert.equal(pickMainPid(list, 13), 10)
   assert.equal(pickMainPid(list, 1), null)
   assert.equal(pickMainPid([{ pid: 5, ppid: 5, name: 'x.exe' }], 5), null)
+})
+
+test('解析 macOS ps 输出并定位主进程，排除 Helper、daemon 与孤儿工作进程', () => {
+  const listOut = [
+    '    1     0 /sbin/launchd',
+    '  500     1 /Users/alice/My Apps/Orca.app/Contents/MacOS/Orca',
+    '  501   500 /Users/alice/My Apps/Orca.app/Contents/Frameworks/Orca Helper (Renderer).app/Contents/MacOS/Orca Helper (Renderer)',
+    '  502   500 /Users/alice/My Apps/Orca.app/Contents/MacOS/orca-provider-exec',
+    '  503   500 /Users/alice/My Apps/Orca.app/Contents/MacOS/Orca',
+    '  600     1 /Applications/Orca.app/Contents/MacOS/Orca',
+    '  601     1 /Applications/Orca.app/Contents/MacOS/Orca',
+    '  602     1 /Applications/Orca.app/Contents/MacOS/Orca'
+  ].join('\n')
+  const cmdOut = [
+    '    1 /sbin/launchd',
+    '  500 /Users/alice/My Apps/Orca.app/Contents/MacOS/Orca',
+    '  503 /Users/alice/My Apps/Orca.app/Contents/MacOS/Orca --max-semi-space-size=4 /Users/alice/My Apps/Orca.app/Contents/Resources/app.asar.unpacked/out/main/plugin-host-entry.js',
+    '  600 /Applications/Orca.app/Contents/MacOS/Orca /Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/main/daemon-entry.js',
+    '  601 /Applications/Orca.app/Contents/MacOS/Orca --max-semi-space-size=4 /Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/main/plugin-host-entry.js',
+    '  602 /Applications/Orca.app/Contents/MacOS/Orca --orca-internal-child'
+  ].join('\n')
+  const processes = parsePs(listOut, cmdOut)
+  assert.equal(processes.find((p) => p.pid === 500)?.name, 'Orca')
+  assert.equal(processes.find((p) => p.pid === 501)?.name, 'Orca Helper (Renderer)')
+  assert.equal(pickMainPid(processes, 503), 500)
+  assert.equal(pickMainPid(processes, 501), 500)
+  assert.equal(pickMainPid(processes, 502), 500)
+  assert.equal(pickMainPid(processes, 600), null)
+  assert.equal(pickMainPid(processes, 601), null)
+  assert.equal(pickMainPid(processes, 602), null)
 })
 
 test('注入代码语法正确', async () => {

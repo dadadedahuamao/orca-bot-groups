@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import activate from '../main.mjs'
 
-test('找不到 Orca 主进程时写日志并提示，不抛出异常', { skip: process.platform !== 'win32', timeout: 40000 }, async () => {
+test('找不到 Orca 主进程时写日志并提示，不抛出异常', { skip: process.platform !== 'win32' && process.platform !== 'darwin', timeout: 40000 }, async () => {
   const logs = []
   const updates = []
   const commands = new Map()

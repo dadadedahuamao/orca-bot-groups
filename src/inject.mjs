@@ -76,28 +76,84 @@ export function mainExpression({ source = null, call = null, remove = false }) {
 })()`
 }
 
-/** 从进程表中沿父进程链查找 Orca 主进程，只接受不带 --type 且父进程不是 Orca 的进程 */
+const CHILD_ARG = /--type=|--orca-internal-child|(?:plugin-host|daemon|daemon-relay|utility-worker-host)-entry\.js\b/i
+
+/** 取出可执行路径末尾的文件名，兼容 Windows 与 macOS 路径 */
+const baseName = (name) => String(name ?? '').replace(/^.*[/\\]/, '')
+
+/** 解析 macOS 的 ps 输出，可选合并按进程号查询到的完整命令行 */
+export function parsePs(listOutput, commandOutput = '') {
+  const commands = new Map()
+  for (const line of String(commandOutput).split(/\r?\n/)) {
+    const m = /^\s*(\d+)\s+(.+?)\s*$/.exec(line)
+    if (m) commands.set(Number(m[1]), m[2])
+  }
+  const processes = []
+  for (const line of String(listOutput).split(/\r?\n/)) {
+    const m = /^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/.exec(line)
+    if (!m) continue
+    const pid = Number(m[1])
+    processes.push({
+      pid,
+      ppid: Number(m[2]),
+      name: baseName(m[3]),
+      commandLine: commands.get(pid) ?? ''
+    })
+  }
+  return processes
+}
+
+/** 从进程表中沿父进程链查找 Orca 主进程，排除子进程、内部入口与父进程同为 Orca 的进程 */
 export function pickMainPid(processes, start) {
   const byId = new Map(processes.map((p) => [p.pid, p]))
-  const isOrca = (p) => /^orca\.exe$/i.test(p?.name ?? '')
+  const isOrca = (p) => /^orca(?:\.exe)?$/i.test(baseName(p?.name))
   const visited = new Set()
   for (let p = byId.get(start); p && !visited.has(p.pid); p = byId.get(p.ppid)) {
     visited.add(p.pid)
-    if (isOrca(p) && !isOrca(byId.get(p.ppid)) && !/--type=/.test(p.commandLine ?? '')) return p.pid
+    if (isOrca(p) && !isOrca(byId.get(p.ppid)) && !CHILD_ARG.test(p.commandLine ?? '')) return p.pid
   }
   return null
 }
 
-/** 读取 Windows 进程表并定位 Orca 主进程，找不到时抛错 */
+/** 读取 macOS 进程表，并仅补查祖先链上少数进程的完整命令行，避免路径含空格或输出截断 */
+async function readDarwinProcesses(start) {
+  const opts = { timeout: 20000, maxBuffer: 16 * 1024 * 1024 }
+  const { stdout: listOut } = await run('/bin/ps', ['-axww', '-o', 'pid=,ppid=,comm='], opts)
+  const base = parsePs(listOut)
+  const byId = new Map(base.map((p) => [p.pid, p]))
+  const chain = []
+  const seen = new Set()
+  for (let p = byId.get(start); p && !seen.has(p.pid); p = byId.get(p.ppid)) {
+    seen.add(p.pid)
+    chain.push(p.pid)
+  }
+  if (!chain.length) return base
+  try {
+    const { stdout: cmdOut } = await run('/bin/ps', ['-p', chain.join(','), '-ww', '-o', 'pid=,args='], opts)
+    return parsePs(listOut, cmdOut)
+  } catch {
+    return []
+  }
+}
+
+/** 读取当前系统进程表并定位 Orca 主进程，找不到时抛错 */
 export async function findMainPid(start = process.ppid) {
-  const script =
-    '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | Select-Object @{n="pid";e={$_.ProcessId}},@{n="ppid";e={$_.ParentProcessId}},@{n="name";e={$_.Name}},@{n="commandLine";e={if($_.Name -eq "Orca.exe"){$_.CommandLine}else{""}}})'
-  const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-    windowsHide: true,
-    timeout: 20000,
-    maxBuffer: 16 * 1024 * 1024
-  })
-  const pid = pickMainPid(JSON.parse(stdout), start)
+  let processes
+  if (process.platform === 'win32') {
+    const script =
+      '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | Select-Object @{n="pid";e={$_.ProcessId}},@{n="ppid";e={$_.ParentProcessId}},@{n="name";e={$_.Name}},@{n="commandLine";e={if($_.Name -eq "Orca.exe"){$_.CommandLine}else{""}}})'
+    const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      windowsHide: true,
+      timeout: 20000,
+      maxBuffer: 16 * 1024 * 1024
+    })
+    processes = JSON.parse(stdout)
+  } else if (process.platform === 'darwin') {
+    processes = await readDarwinProcesses(start)
+  } else {
+    throw new Error('当前系统暂不支持定位 Orca 主进程')
+  }
+  const pid = pickMainPid(processes, start)
   if (!pid) throw new Error('未找到 Orca 主进程')
   return pid
 }
@@ -143,7 +199,8 @@ function evaluate(url, expression) {
 export async function runInMain(pid, expression) {
   let target = await readTarget()
   if (!target) {
-    process._debugProcess(pid)
+    if (process.platform === 'win32') process._debugProcess(pid)
+    else process.kill(pid, 'SIGUSR1')
     for (let i = 0; i < 30 && !target; i++) {
       await sleep(100)
       target = await readTarget()

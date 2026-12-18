@@ -69,13 +69,13 @@ export default function activate(orca) {
         await install()
         value = (await inMain({ call: open })).value
       }
-      if (value?.error) throw new Error(value.error)
+      if (value?.error) throw new Error(value.error === 'no-window' ? '请先打开 Orca 主窗口' : value.error)
       await backup(value)
     })
   )
 
-  if (process.platform !== 'win32') {
-    orca.log('当前系统不是 Windows，未启用分组')
+  if (process.platform !== 'win32' && process.platform !== 'darwin') {
+    orca.log('当前系统暂不支持，未启用分组')
     status()
     return
   }

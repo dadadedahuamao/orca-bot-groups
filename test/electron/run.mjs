@@ -1,5 +1,5 @@
 // 在独立的 Electron 中端到端验证注入与界面操作，不接触正在运行的 Orca
-// 用法：设置 OBG_ELECTRON 为 electron.exe 路径后运行 npm run test:electron
+// 用法：设置 OBG_ELECTRON 为 Electron 可执行文件路径后运行 npm run test:electron
 import { spawn } from 'node:child_process'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { mainExpression, rendererSource, runInMain } from '../../src/inject.mjs'
 
 const exe = process.env.OBG_ELECTRON
-if (!exe) throw new Error('请先设置 OBG_ELECTRON 为 electron.exe 的路径')
+if (!exe) throw new Error('请先设置 OBG_ELECTRON 为 Electron 可执行文件的路径')
 const data = mkdtempSync(join(tmpdir(), 'obg-'))
 const shots = fileURLToPath(new URL('../shots/', import.meta.url))
 mkdirSync(shots, { recursive: true })
@@ -69,12 +69,27 @@ try {
     const p = await center(row(3))
     assert.deepEqual(await input([{ type: 'mouseDown', button: 'left', clickCount: 1, x: p.x, y: p.y }, { type: 'mouseUp', button: 'left', clickCount: 1, x: p.x, y: p.y }], 'state.opened'), ['local/3'])
   })
+  await check('按住修饰键点按并微移不触发分组拖拽', async () => {
+    const before = await page(ORDER)
+    const a = await center(row(3))
+    const b = await center(`document.querySelector('.obg-head:not([data-obg-group="ungrouped"])')`)
+    await input([
+      { type: 'mouseMove', x: a.x, y: a.y },
+      { type: 'mouseDown', button: 'left', clickCount: 1, modifiers: ['shift'], x: a.x, y: a.y },
+      { type: 'mouseMove', button: 'left', modifiers: ['leftButtonDown', 'shift'], x: a.x, y: a.y + 8 },
+      { type: 'mouseMove', button: 'left', modifiers: ['leftButtonDown', 'shift'], x: b.x, y: b.y },
+      { type: 'mouseUp', button: 'left', clickCount: 1, modifiers: ['shift'], x: b.x, y: b.y }
+    ])
+    assert.deepEqual(await page(ORDER), before)
+    assert.equal(await page(`document.querySelectorAll('.obg-dragging, .obg-line, .obg-drop').length`), 0)
+  })
   await check('折叠后隐藏 Bot、显示提醒圆点，快捷键跳过折叠分组', async () => {
     await page(`document.querySelector('.obg-head:not([data-obg-group="ungrouped"])').click()`)
     assert.deepEqual((await page(ORDER)).slice(0, 3), ['#内容域', '#未分组', '小助手'])
     assert.equal(await page(`document.querySelector('.obg-head:not([data-obg-group="ungrouped"]) .obg-dot').hidden`), false)
-    assert.equal(await input(key('Down', ['control']), 'state.active'), 'local/4')
-    await input([...key('Up', ['control']), ...key('Up', ['control'])])
+    const mod = process.platform === 'darwin' ? 'alt' : 'control'
+    assert.equal(await input(key('Down', [mod]), 'state.active'), 'local/4')
+    await input([...key('Up', [mod]), ...key('Up', ['control'])])
     assert.equal(await page('state.active'), 'local/0')
   })
   await shot('collapsed.png')

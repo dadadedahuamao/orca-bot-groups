@@ -4,7 +4,7 @@
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
-  "description": "Windows 版 Orca Bot 分组插件",
+  "description": "Windows 与 macOS 版 Orca Bot 分组插件",
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
     "test:electron": "node test/electron/run.mjs",
