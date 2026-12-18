@@ -1,17 +1,17 @@
-# Bot 分组（Windows 版）
+# Bot 分组
 
 <p>
   <img src="https://img.shields.io/badge/Version-v1.3.0-2563eb" height="20" alt="Version v1.3.0" />
   <img src="https://img.shields.io/badge/Orca-%3E%3D1.4.310-0f172a" height="20" alt="Orca >= 1.4.310" />
-  <img src="https://img.shields.io/badge/Platform-Windows-475569" height="20" alt="Platform Windows" />
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-475569" height="20" alt="Platform Windows | macOS" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-d97706" height="20" alt="License All Rights Reserved" /></a>
 </p>
 
-在 Orca 左侧的 Bots 列表中加入可折叠、可拖拽的分组。非官方插件，仅支持 Windows，需要 Orca 1.4.310 或更高版本。
+在 Orca 左侧的 Bots 列表中加入可折叠、可拖拽的分组。非官方插件，支持 Windows 与 macOS，需要 Orca 1.4.310 或更高版本。
 
 ## 安装
 
-```powershell
+```sh
 orca plugin install dadadedahuamao/orca-bot-groups
 ```
 
@@ -26,7 +26,7 @@ orca plugin install dadadedahuamao/orca-bot-groups
 | 把 Bot 移到分组 | 右键 Bot →「移动到分组」，或拖到分组标题上、两个 Bot 之间 |
 | 一次移动多个 Bot | 先在 Orca 中多选 Bot，再右键其中一个 →「移动到分组」 |
 | 集中管理 | 分组标题的 `⋯` →「管理分组…」，或命令面板「Bot 分组：管理分组」。可搜索、勾选多个 Bot 一起移动，或拖到左侧分组 |
-| 切换 Bot | 焦点不在输入框时按 `Ctrl+↑` / `Ctrl+↓`，会跳过折叠的分组 |
+| 切换 Bot | 焦点不在输入框时，Windows 按 `Ctrl+↑` / `Ctrl+↓`，macOS 按 `Option+↑` / `Option+↓`（亦兼容 `Ctrl+↑` / `Ctrl+↓`），会跳过折叠的分组 |
 
 折叠的分组内有未读或等待处理的 Bot 时，标题会显示橙色圆点。
 
@@ -49,15 +49,22 @@ Orca 的插件接口不开放左侧 Bots 列表。插件会短暂打开 Orca 主
 ## 开发
 
 ```powershell
+# Windows (PowerShell)
 npm test
 $env:OBG_ELECTRON = '<electron.exe 路径>'; npm run test:electron
+```
+
+```sh
+# macOS
+npm test
+OBG_ELECTRON='<Electron 可执行文件路径>' npm run test:electron
 ```
 
 端到端测试使用独立的 Electron 和模拟页面，不接触正在运行的 Orca。修改 `src/inject.mjs` 时注意：Orca 主进程遇到未捕获异常会退出，主进程中的回调必须自行处理异常，且不能在回调里使用 `require`。
 
 ## 同系列插件
 
-- **[Orca Bot Groups](https://github.com/dadadedahuamao/orca-bot-groups)**：面向 Windows 版 Orca 的侧边栏 Bot 分组插件（当前项目）
+- **[Orca Bot Groups](https://github.com/dadadedahuamao/orca-bot-groups)**：面向 Windows 与 macOS 版 Orca 的侧边栏 Bot 分组插件（当前项目）
 - **[Orca Tasks](https://github.com/dadadedahuamao/orca-tasks)**：面向 Orca 桌面端的跨项目任务看板
 - **[Codex Tasks](https://github.com/dadadedahuamao/codex-tasks)**：面向 OpenAI Codex 桌面端的 MCP App 与本地 Web 任务看板
 - **[Agy Tasks](https://github.com/dadadedahuamao/agy-tasks)**：面向 Antigravity 客户端与 `agy` 命令行的双端任务看板
