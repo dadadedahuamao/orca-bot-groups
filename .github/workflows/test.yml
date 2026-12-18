@@ -1,0 +1,29 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 运行单元测试
+        run: npm test
+      - name: 运行 Electron 端到端测试
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'obg-electron'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          npm --prefix $dir install --no-save electron
+          $env:OBG_ELECTRON = node -e "console.log(require(process.argv[1]))" (Join-Path $dir 'node_modules/electron')
+          npm run test:electron
