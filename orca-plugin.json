@@ -3,7 +3,7 @@
   "id": "bot-groups-win",
   "name": "Bot 分组",
   "version": "1.4.4",
-  "description": "在 Windows 与 macOS 版 Orca 左侧的 Bots 列表中加入可折叠、可拖拽的分组。",
+  "description": "Orca Bot Groups（orca-bot-groups）：在 Windows 与 macOS 版 Orca 左侧的 Bots 列表中加入可折叠、可拖拽的分组。",
   "author": { "name": "程小虎" },
   "license": "LicenseRef-All-Rights-Reserved",
   "icon": "assets/icon.png",
