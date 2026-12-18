@@ -1,5 +1,9 @@
 # 更新日志
 
+## v1.4.1
+
+- 新增插件市场封面图（`assets/cover.jpg`），在 `orca-plugin.json` 中配置 `cover` 元数据
+
 ## v1.4.0
 
 - 新增 macOS（Apple Silicon / Intel）平台支持，与 Windows 共用同一套插件与数据格式
